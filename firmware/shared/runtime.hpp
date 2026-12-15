@@ -16,6 +16,12 @@
 #include <freertos/queue.h>
 #include "control.hpp"
 
+// ROS domain of the board's node (the agent cannot change it). Build with
+// -DESU_ROS_DOMAIN_ID=N, e.g. `software/esu.py flash ... --domain 19`.
+#ifndef ESU_ROS_DOMAIN_ID
+#define ESU_ROS_DOMAIN_ID 0
+#endif
+
 namespace {
 esu::Controller control;
 portMUX_TYPE control_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -165,7 +171,12 @@ bool create_entities() {
     arm_service = rcl_get_zero_initialized_service();
     capabilities_service = rcl_get_zero_initialized_service();
     allocator = rcl_get_default_allocator();
-    if (rclc_support_init(&support, 0, nullptr, &allocator) != RCL_RET_OK) return false;
+    rcl_init_options_t init_options = rcl_get_zero_initialized_init_options();
+    if (rcl_init_options_init(&init_options, allocator) != RCL_RET_OK) return false;
+    const bool init_ok = rcl_init_options_set_domain_id(&init_options, ESU_ROS_DOMAIN_ID) == RCL_RET_OK
+        && rclc_support_init_with_options(&support, 0, nullptr, &init_options, &allocator) == RCL_RET_OK;
+    (void)rcl_init_options_fini(&init_options);  // rcl_init keeps its own copy
+    if (!init_ok) return false;
     support_ok = true;
     if (rclc_node_init_default(&node, "esu_tap_node", "", &support) != RCL_RET_OK) return false;
     node_ok = true;
