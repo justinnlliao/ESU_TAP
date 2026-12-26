@@ -49,13 +49,28 @@ def check(cli, version, tmp):
     old = pin_map(parent)
     new = pin_map(design)
     watchdog = f"U{version + 7}"
-    raw = {"D1.1", f"D{version + 3}.1", "C2.2", "C3.2"}
+    raw = {"D1.1", "C2.2", "C3.2"}
+    removed = {f"D{version + 3}.1", f"D{version + 3}.2"}
+    channels = ("CUT", "COAG", "BI", "LIGA")[:version + 1]
+    sense_resistors = {
+        channel: f"R{8 + 2 * (version - 2) + 2 * index}.1"
+        for index, channel in enumerate(channels)
+    }
+    sense_inputs = dict(zip(sense_resistors.values(), channels))
     for pin, original in old.items():
+        if pin in removed:
+            if pin in new:
+                raise ValueError(f"Replaced series diode is still present at {pin}")
+            continue
         expected = original
         if pin in raw:
             expected = "/RAW_5V"
         elif pin in {"Q1.1", watchdog + ".1"}:
             expected = "/WD_OK"
+        elif pin == "F1.2":
+            expected = "/FUSED_IN"
+        elif pin in sense_inputs:
+            expected = f"/{sense_inputs[pin]}_ISO"
         if new.get(pin) != expected:
             raise ValueError(f"{pin} expected {expected}, got {new.get(pin)}")
 
@@ -64,26 +79,42 @@ def check(cli, version, tmp):
         if actual != expected:
             raise ValueError(f"{net} missing {expected - actual}, extra {actual - expected}")
 
-    channels = version + 1
-    coils = {f"U{n}.1" for n in range(2, 2 + 2 * channels)}
-    diodes = {f"D{n}.1" for n in range(2, 2 + channels)}
+    coils = {f"U{n}.1" for n in range(2, 2 + 2 * len(channels))}
+    diodes = {f"D{n}.1" for n in range(2, 2 + len(channels))}
     exact("+5V", coils | diodes | {f"D{version + 5}.1", f"R{4 * version + 6}.1",
-                                  "C16.1", "U14.5", "U14.6"})
-    exact("/RAW_5V", raw | {"U14.1", "C15.1", "R31.1"})
+                                  "C16.1", "Q12.3", "D21.1"})
+    exact("/FUSED_IN", {"F1.2", "Q11.3"})
+    exact("/RAW_5V", raw | {"Q11.2", "Q12.2", "C15.1", "R31.1", "R37.1", "R38.1"})
+    exact("/GATE_COIL", {"Q12.1", "Q13.3", "R37.2"})
+    exact("/OV_DIV", {"R38.2", "R39.1", "U14.4"})
     exact("/VIN_DIV", {"R31.2", "R32.1", "U11.5"})
     exact("/WD_OK", {"Q1.1", watchdog + ".1", "U11.3"})
     exact("/WATCHDOG", {"R1.1", "U1.J2_12", watchdog + ".4", "U12.3"})
-    exact("/HEALTH", {"U11.1", "R33.1", "U12.1"})
+    exact("/HEALTH", {"U11.1", "R33.1", "U12.1", "U14.6"})
     exact("/HEARTBEAT", {"U12.5", "U12.13"})
-    exact("/IDLE", {"U13.1", "U12.12"})
+    exact("/IDLE", {"U13.1", "J8.1"})
+    exact("/IDLE_CONTACT", {"J8.2", "R40.1"})
+    exact("/ARM_IDLE", {"R40.2", "R41.1", "U12.12"})
     exact("/BUTTON", {"SW1.2", "R34.1"})
     exact("/ARM", {"R34.2", "R35.1", "C12.1", "U12.11"})
-    exact("/PERMIT", {"U12.9", "R36.1", "U14.3"})
+    sense_enables = {"U15.1", "U15.8", "U15.9"}
+    if version == 3:
+        sense_enables.add("U15.16")
+    elif new.get("U15.16") != "GND":
+        raise ValueError("Unused v2.1 sense channel must stay off")
+    exact("/PERMIT", {"U12.9", "R36.1", "Q13.1"} | sense_enables)
+    for channel, input_pin, output_pin in zip(channels, (3, 6, 11, 14), (2, 7, 10, 15)):
+        ext = f"/{channel}_EXT"
+        exact(ext, {f"U15.{input_pin}"} | {
+            pin for pin, name in old.items()
+            if name == ext and pin != sense_resistors[channel]
+        })
+        exact(f"/{channel}_ISO", {f"U15.{output_pin}", sense_resistors[channel]})
     for pin, net in {
         "U13.2": "/COAG_CTRL", "U13.3": "/CUT_CTRL", "U13.4": "/BI_CTRL",
         "U13.5": "/LIGA_CTRL" if version == 3 else "GND",
-        **dict.fromkeys("SW1.1 U11.6 U12.2 U12.4 U12.10 U12.14 U13.14 R33.2".split(), "+3V3"),
-        **dict.fromkeys("U11.2 U12.7 U13.7 U13.9 U13.10 U13.11 U13.12 U14.2 R32.2 R35.2 R36.2".split(), "GND"),
+        **dict.fromkeys("SW1.1 U11.6 U12.2 U12.4 U12.10 U12.14 U13.14 U14.3 U14.5 U15.13 R33.2".split(), "+3V3"),
+        **dict.fromkeys("U11.2 U12.7 U13.7 U13.9 U13.10 U13.11 U13.12 U14.2 U15.4 U15.5 R32.2 R35.2 R36.2 R39.2 R41.2 Q11.1 Q13.2 D21.2".split(), "GND"),
     }.items():
         if new.get(pin) != net:
             raise ValueError(f"{pin} expected {net}, got {new.get(pin)}")

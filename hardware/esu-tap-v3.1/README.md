@@ -7,7 +7,8 @@ the ESP32 pin map and the board outline follow v3. Use the v3 firmware profile.
 
 Read the [relay power design, new parts and fixture checks](../RELAY_PERMIT.md).
 The front ARM button and rear components require two-sided assembly.
-U10 monitors the heartbeat. D6 feeds the protected input. D8 clamps the
-bypass coils. The blue D7 monitors the switched rail through R18.
+U10 monitors the heartbeat. Q11 and Q12 control the coil supply. D8 clamps
+the bypass coils. The blue D7 monitors the switched rail through R18.
+ARM requires the fixture's independent pedal-release contact on J8.
 
 Keep the generator disconnected. Do not use v3 manufacturing exports for v3.1.
