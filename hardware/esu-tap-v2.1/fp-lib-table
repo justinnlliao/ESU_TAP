@@ -8,7 +8,7 @@
   (lib (name "Resistor_SMD")(type "KiCad")(uri "${KICAD10_FOOTPRINT_DIR}/Resistor_SMD.pretty")(options "")(descr "KiCad 10 standard SMD resistor footprints"))
   (lib (name "TerminalBlock_Phoenix")(type "KiCad")(uri "${KICAD10_FOOTPRINT_DIR}/TerminalBlock_Phoenix.pretty")(options "")(descr "KiCad 10 standard Phoenix terminal-block footprints"))
   (lib (name "ESP32-DEVKITC-32E")(type "KiCad")(uri "${KIPRJMOD}/../esu-tap-v2/libraries/esu_tap_v1.pretty/ESP32-DEVKITC-32E.pretty")(options "")(descr ""))
-  (lib (name "G6K-2F-Y")(type "KiCad")(uri "${KIPRJMOD}/../esu-tap-v2/libraries/G6K-2F-Y.pretty")(options "")(descr "Omron G6K-2F-Y SMD DPDT relay"))
+  (lib (name "G6K-2F-Y")(type "KiCad")(uri "${KIPRJMOD}/G6K-2F-Y.pretty")(options "")(descr "Omron G6K-2F-Y SMD DPDT relay"))
   (lib (name "AO3400A")(type "KiCad")(uri "${KIPRJMOD}/../esu-tap-v2/libraries/AO3400A.pretty")(options "")(descr "Alpha & Omega AO3400A SOT-23 MOSFET"))
   (lib (name "SMAJ5.0A")(type "KiCad")(uri "${KIPRJMOD}/../esu-tap-v2/libraries/SMAJ5.0A.pretty")(options "")(descr "Littelfuse SMAJ5.0A TVS diode, DO-214AC"))
   (lib (name "SMAJ6.0A")(type "KiCad")(uri "${KIPRJMOD}/../esu-tap-v2/libraries/SMAJ6.0A.pretty")(options "")(descr "Littelfuse SMAJ6.0A TVS diode, DO-214AC"))

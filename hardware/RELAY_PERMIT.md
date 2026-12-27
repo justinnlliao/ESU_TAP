@@ -119,6 +119,12 @@ have not been qualified for fault conditions.
    This detects auxiliary contact motion. It cannot prove closure or opening
    of the output pole. No force-guided behavior is assumed.
 
+The .1 projects carry local G6K footprints. The pad rows are 7.00 mm
+apart with 0.80 × 1.80 mm lands per the [Omron G6K-2F-Y top view, page 6](https://components.omron.com/eu-en/datasheet_pdf/K106-E1.pdf#page=6).
+Pin 1 is coil positive and pin 8 is the low side. The output NO pair is
+3–4 and the feedback NO pair is 6–5. The checker measures row spacing,
+pitch and pad dimensions in the exported front paste artwork.
+
 ## Firmware and ROS
 
 Use the current matching .1 build and host software together. The earlier

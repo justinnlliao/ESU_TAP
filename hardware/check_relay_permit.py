@@ -83,9 +83,16 @@ def check_assembly(run, design, folder):
                 drills.append((float(match[1]), float(match[2])))
     if not drills:
         raise ValueError("No 0.30 mm via drills found")
+    # Check the actual front paste artwork against the G6K-2F-Y top view.
+    # The relays on these two boards are rotated by either +90 or -90 degrees.
+    relays = {ref: [] for ref, p in parts.items() if 'G6K-2F-Y' in p['Footprint']}
     smd = set()
     for suffix in ("gtp", "gbp", "gts", "gbs"):
         for ref, x, y, w, h, radius in flashes(next(folder.glob("*." + suffix))):
+            if suffix == "gtp" and ref in relays:
+                if abs(w - .9) > 1e-5 or abs(h - .4) > 1e-5 or radius != 0:
+                    raise ValueError(f"{ref} G6K pad dimensions differ from 1.8 by 0.8 mm")
+                relays[ref].append((x, y))
             if suffix.endswith("p"):
                 smd.add(ref)
             for dx, dy in drills:
@@ -93,12 +100,21 @@ def check_assembly(run, design, folder):
                 gap = math.hypot(max(0, sx), max(0, sy)) - radius - 0.15
                 if gap < 0.1 - 1e-6:
                     raise ValueError(f"Drill at {dx},{dy} within 0.1 mm of {ref} on {suffix}")
+    count = 3 if design.name == 'esu_tap_v2_1' else 4
+    if set(relays) != {f'U{i + 2}' for i in range(count)}:
+        raise ValueError(f"Unexpected G6K relay set {sorted(relays)}")
+    for ref, pads in relays.items():
+        if len(pads) != 8:
+            raise ValueError(f"{ref} requires eight paste apertures")
+        xs, ys = zip(*pads)
+        grid = {(round(x - min(xs), 4), round(y - min(ys), 4)) for x, y in pads}
+        if not any(grid == set(product((0, 7), positions))
+                   for positions in ((0, 3.2, 5.4, 7.6), (0, 2.2, 4.4, 7.6))):
+            raise ValueError(f"{ref} G6K row spacing or pin pitch changed")
     missing = sorted(ref for ref in smd if not re.fullmatch(r"C\d+", parts[ref]["LCSC"]))
     if missing:
         raise ValueError(f"Missing SMD supplier codes: {missing}")
     print(f"{design.name} checked {len(drills)} via drills and {len(smd)} SMD supplier codes")
-
-
     return parts
 
 
