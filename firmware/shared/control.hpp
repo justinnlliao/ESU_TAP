@@ -20,6 +20,32 @@ struct Controller {
     bool released_before = false;
     uint32_t raw_since[4] = {}, renewed[4] = {}, last_release = 0;
 
+#if ESU_SUPERVISED
+    bool ready = false, qualifying = false, fault = false;
+    uint8_t contacts = 0; // Auxiliary NO contacts only, never generator state.
+    uint32_t quiet_since = 0, drive_changed[4] = {};
+
+    void supervise(bool transfer, uint8_t feedback, uint32_t now) {
+        contacts = feedback;
+        for (unsigned i = 0; i < channel_count; ++i) {
+            const bool closed = (contacts & (1u << i)) != 0;
+            if (closed != effective[i] && uint32_t(now - drive_changed[i]) >= feedback_ms)
+                fault = true;
+        }
+        if (contacts & (contacts - 1)) fault = true;
+        unsigned pressed = 0;
+        for (unsigned i = 0; i < channel_count; ++i) pressed += raw[i] || sensed[i];
+        if (fault || !transfer || pressed > 1) {
+            ready = qualifying = false;
+        } else if (!ready) {
+            if (pressed || contacts) qualifying = false;
+            else if (!qualifying) { quiet_since = now; qualifying = true; }
+            else if (uint32_t(now - quiet_since) >= settle_ms) ready = true;
+        }
+        if (!ready) disarm();
+    }
+#endif
+
     void disarm() {
         armed = false;
         for (unsigned i = 0; i < channel_count; ++i) command[i] = false;
@@ -38,6 +64,9 @@ struct Controller {
     bool arm(bool value) {
         if (!value) { disarm(); return true; }
         if (!connected) return false;
+#if ESU_SUPERVISED
+        if (!ready || contacts || state_bits()) return false;
+#endif
         for (unsigned i = 0; i < channel_count; ++i)
             if (raw[i] || sensed[i] || command[i]) return false;
         armed = true;
@@ -48,11 +77,21 @@ struct Controller {
         expire(now); // A late renewal must not revive an expired command.
         if (!on) { command[i] = false; return true; }
         if (!armed || !connected) return false;
+#if ESU_SUPERVISED
+        if (!ready) return false;
+        for (unsigned j = 0; j < channel_count; ++j)
+            if (raw[j] || sensed[j] || (j != i && (command[j] || effective[j] || (contacts & (1u << j)))))
+                return false;
+#endif
         command[i] = true;
         renewed[i] = now;
         return true;
     }
+#if ESU_SUPERVISED
+    void sample(const bool inputs[4], uint32_t now, bool transfer, uint8_t feedback) {
+#else
     void sample(const bool inputs[4], uint32_t now) {
+#endif
         took_over = false;
         takeover_unchanged = false;
         expire(now);
@@ -66,12 +105,18 @@ struct Controller {
                 sensed_changed[i] = true;
             }
         }
+#if ESU_SUPERVISED
+        supervise(transfer, feedback, now);
+#endif
         // Manual priority: a debounced pedal press ends autonomous control on
         // every channel. Re-entering it needs a deliberate re-arm (pedals released).
         for (unsigned i = 0; i < channel_count; ++i)
             if (sensed[i] && armed) { disarm(); took_over = true; break; }
         for (unsigned i = 0; i < channel_count; ++i) {
-            const bool want = sensed[i] || command[i]; // Local pedals work without ROS.
+            bool want = sensed[i] || command[i]; // Local pedals work without ROS.
+#if ESU_SUPERVISED
+            want = want && ready;
+#endif
             if (want != desired[i]) {
                 desired[i] = want;
                 cause[i] = sensed_changed[i] ? 0 : took_over ? 3 : 1;
@@ -89,12 +134,19 @@ struct Controller {
                 takeover_edge = takeover_edge || cause[i] == 3;
                 last_release = now; released_before = true;
             }
-        const bool interlocked = released_before && uint32_t(now - last_release) < interlock_ms;
+        bool interlocked = released_before && uint32_t(now - last_release) < interlock_ms;
+#if ESU_SUPERVISED
+        interlocked = interlocked || contacts != 0;
+#endif
         for (unsigned i = 0; i < channel_count; ++i)
             if (!effective[i] && desired[i] && !interlocked) {
                 effective[i] = true;
                 edge[i] = true; edge_source[i] = cause[i];
             }
+#if ESU_SUPERVISED
+        for (unsigned i = 0; i < channel_count; ++i)
+            if (edge[i]) drive_changed[i] = now;
+#endif
         takeover_unchanged = took_over && !takeover_edge;
     }
     uint8_t state_bits() const {

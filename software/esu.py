@@ -61,7 +61,7 @@ def main(argv=None):
     sub.add_parser('host-build', help='Build ROS workspace from its actual path')
     for action in ('build', 'flash'):
         p = sub.add_parser(action)
-        p.add_argument('--board', choices=('v1', 'v2', 'v3'), required=True)
+        p.add_argument('--board', choices=('v1', 'v2', 'v3', 'v2.1', 'v3.1'), required=True)
         if action == 'flash':
             p.add_argument('--port', required=True)
             p.add_argument('--fixture-confirmed', action='store_true')
@@ -73,7 +73,7 @@ def main(argv=None):
     agent.add_argument('--agent-image', default=AGENT_IMAGE)
     for action in ('logger', 'commander', 'mock'):
         p = sub.add_parser(action)
-        p.add_argument('--board', choices=('v1', 'v2', 'v3'), required=True)
+        p.add_argument('--board', choices=('v1', 'v2', 'v3', 'v2.1', 'v3.1'), required=True)
         p.add_argument('--domain', type=int, default=73 if action == 'mock' else 0)
         if action == 'commander':
             p.add_argument('--fixture-confirmed', action='store_true')
@@ -105,7 +105,7 @@ def main(argv=None):
             run([sys.executable, '-m', 'venv', target])
         run([interpreter, '-m', 'pip', 'install', 'platformio>=6.1,<7'])
     elif args.action in ('build', 'flash'):
-        cmd = [pio(), 'run', '-d', ROOT / 'firmware', '-e', args.board]
+        cmd = [pio(), 'run', '-d', ROOT / 'firmware', '-e', args.board.replace('.', '_')]
         if args.action == 'flash':
             cmd += ['-t', 'upload', '--upload-port', args.port]
         env = dict(os.environ)

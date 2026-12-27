@@ -163,6 +163,9 @@ static void press(unsigned i, bool on) { pin_level[esu::pins[i].sense] = on ? 0 
 
 int main() {
     for (auto& p : pin_level) p = 1;   // board pull-ups: released pedals read HIGH
+#if ESU_SUPERVISED
+    pin_level[esu::transfer_pin] = LOW;
+#endif
     setup();
     std::thread([] { for (;;) loop(); }).detach();
     const int n = int(esu::channel_count);
@@ -185,6 +188,43 @@ int main() {
     assert(caps.find("\"pedal_connected\":" + mode) != std::string::npos);
     assert(caps.find("\"offline_pedals\":" + mode) != std::string::npos);
 
+#if ESU_SUPERVISED
+    assert(caps.find("\"board\":\"v" + std::to_string(ESU_BOARD_VERSION) + ".1\"") != std::string::npos);
+    assert(caps.find("\"hardware_ready\":false") != std::string::npos);
+    assert(call("/esu/arm", true) == 0 && pin_level[esu::run_pin] == HIGH);
+    press(0, true);
+    pin_level[esu::transfer_pin] = HIGH;
+    delay(110);
+    assert(!relay_pin_count());
+    if (esu::pedal_connected) assert(call("/esu/arm", true) == 0);
+    press(0, false);
+    delay(140);
+    assert(call("/esu/arm", true) == 1);
+    assert(call("/esu/cut", true) == 1);
+    assert(call("/esu/coag", true) == 0);
+    delay(20);
+    assert(relay(0));
+    pin_level[esu::feedback_pins[0]] = LOW;
+    delay(70);
+    assert(call("/esu/capabilities", false, &caps) == 1);
+    assert(caps.find("\"contacts\":1") != std::string::npos);
+    pin_level[esu::transfer_pin] = LOW;
+    delay(20);
+    assert(!relay_pin_count());
+    pin_level[esu::feedback_pins[0]] = HIGH;
+    assert(call("/esu/cut", true) == 0);
+    pin_level[esu::transfer_pin] = HIGH;
+    delay(100);
+    assert(call("/esu/cut", true) == 0);
+    assert(call("/esu/arm", true) == 1);
+    assert(call("/esu/coag", true) == 1);
+    delay(120); // No auxiliary closure.
+    assert(!relay_pin_count() && pin_level[esu::run_pin] == LOW);
+    assert(call("/esu/capabilities", false, &caps) == 1);
+    assert(caps.find("\"feedback_fault\":true") != std::string::npos);
+    assert(call("/esu/arm", true) == 0);
+    std::_Exit(0);
+#endif
     // Boot ID: increments while NVS works; 0 ("unknown") if the write fails.
     assert(next_boot_id() == 2);
     nvs_write_fails = 1;

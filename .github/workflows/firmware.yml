@@ -29,6 +29,18 @@ jobs:
           done
         env:
           BOARD: ${{ matrix.board }}
+      - name: Exercise supervised boards on the host
+        if: matrix.board != 'v1'
+        run: |
+          for pedal in 1 0; do
+            flags=(-DESU_BOARD_VERSION=${BOARD#v} -DESU_SUPERVISED=1 -DESU_PEDAL_CONNECTED=$pedal)
+            g++ -std=c++11 -Wall -Wextra -Werror "${flags[@]}" firmware/test/supervision_test.cpp -o /tmp/esu-feedback
+            /tmp/esu-feedback
+            g++ -std=gnu++17 -pthread -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers -Ifirmware/test/host_stubs "${flags[@]}" firmware/test/runtime_sim.cpp -o /tmp/esu-supervised
+            /tmp/esu-supervised
+          done
+        env:
+          BOARD: ${{ matrix.board }}
       - name: Lint shell scripts
         run: shellcheck esu.sh software/ros2/src/pedal_controller/esu_run.sh
       - name: Host regressions
@@ -37,6 +49,9 @@ jobs:
         run: python3 software/esu.py setup
       - name: Build ESP32 image (never flash)
         run: python3 software/esu.py build --board ${{ matrix.board }}
+      - name: Build supervised ESP32 image (never flash)
+        if: matrix.board != 'v1'
+        run: python3 software/esu.py build --board ${{ matrix.board }}.1
       - name: Build legacy ESP32 entry point (never flash)
         run: '"$HOME/.platformio/penv/bin/pio" run -d "firmware/esu-tap-${BOARD}"'
         env:

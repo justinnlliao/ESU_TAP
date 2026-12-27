@@ -38,13 +38,26 @@ void control_task(void*) {
         bool inputs[4] = {};
         for (unsigned i = 0; i < esu::channel_count; ++i)
             inputs[i] = digitalRead(esu::pins[i].sense) == LOW;
+#if ESU_SUPERVISED
+        const bool transfer = digitalRead(esu::transfer_pin) == HIGH;
+        uint8_t feedback = 0;
+        for (unsigned i = 0; i < esu::channel_count; ++i)
+            if (digitalRead(esu::feedback_pins[i]) == LOW) feedback |= 1u << i;
+#endif
         const uint32_t now = millis();
         Event changed[5]; unsigned count = 0;
         portENTER_CRITICAL(&control_lock);
         uint8_t previous = control.state_bits();
         // sample() applies break-before-make: in one cycle outputs only open or
         // only close, so the write order below cannot overlap two channels.
+#if ESU_SUPERVISED
+        control.sample(inputs, now, transfer, feedback);
+        const bool running = !control.fault;
+        digitalWrite(esu::run_pin, running ? HIGH : LOW);
+#else
         control.sample(inputs, now);
+        const bool running = true;
+#endif
         for (unsigned i = 0; i < esu::channel_count; ++i) {
             digitalWrite(esu::pins[i].relay, control.effective[i] ? HIGH : LOW);
             digitalWrite(esu::pins[i].led, control.effective[i] ? HIGH : LOW);
@@ -68,9 +81,8 @@ void control_task(void*) {
                 portENTER_CRITICAL(&control_lock); ++dropped; resync = true; portEXIT_CRITICAL(&control_lock);
             }
         }
-        // Only pet after a completed local control cycle. This does NOT make
-        // the existing bypass-only watchdog an independent activation cutoff.
-        if (esu::watchdog_pin >= 0 && uint32_t(now - last_pet) >= 250) {
+        // Pet only after a completed local cycle and stop on latched feedback faults.
+        if (running && esu::watchdog_pin >= 0 && uint32_t(now - last_pet) >= 250) {
             pet_level = !pet_level;
             digitalWrite(esu::watchdog_pin, pet_level);
             last_pet = now;
@@ -123,17 +135,27 @@ void capabilities(const void*, void* resp) {
     const bool armed = control.armed;
     const unsigned state = control.state_bits();
     const uint32_t drops = dropped;
+#if ESU_SUPERVISED
+    const bool ready = control.ready, fault = control.fault;
+    const unsigned contacts = control.contacts;
+#endif
     portEXIT_CRITICAL(&control_lock);
     const int size = snprintf(capability_buffer, sizeof(capability_buffer),
-        "{\"protocol\":2,\"firmware\":\"3.2.0-bench\",\"board\":\"v%d\","
+        "{\"protocol\":2,\"firmware\":\"3.2.0-bench\",\"board\":\"v%d%s\","
         "\"channel_count\":%u,\"watchdog\":%s,\"baud\":%u,\"lease_ms\":%u,"
         "\"refresh_ms\":%u,\"offline_pedals\":%s,\"requires_arm\":true,"
         "\"pedal_connected\":%s,"
+#if ESU_SUPERVISED
+        "\"hardware_ready\":%s,\"feedback_fault\":%s,\"contacts\":%u,"
+#endif
         "\"armed\":%s,\"state\":%u,\"boot_id\":%u,\"dropped_events\":%u}",
-        ESU_BOARD_VERSION, esu::channel_count, esu::watchdog_pin >= 0 ? "true" : "false",
+        ESU_BOARD_VERSION, ESU_SUPERVISED ? ".1" : "", esu::channel_count, esu::watchdog_pin >= 0 ? "true" : "false",
         unsigned(esu::baud), unsigned(esu::lease_ms), unsigned(esu::refresh_ms),
         // A standalone image ignores the pedal, so it has no offline pedal path.
         esu::pedal_connected ? "true" : "false", esu::pedal_connected ? "true" : "false",
+#if ESU_SUPERVISED
+        ready ? "true" : "false", fault ? "true" : "false", contacts,
+#endif
         armed ? "true" : "false", state, unsigned(boot_id), unsigned(drops));
     rs->success = size > 0 && size < int(sizeof(capability_buffer));
     rs->message.size = rs->success ? size_t(size) : 0;
@@ -248,6 +270,12 @@ void disconnect() {
 }
 
 void setup() {
+#if ESU_SUPERVISED
+    digitalWrite(esu::run_pin, LOW);
+    pinMode(esu::run_pin, OUTPUT);
+    pinMode(esu::transfer_pin, INPUT);
+    for (unsigned i = 0; i < esu::channel_count; ++i) pinMode(esu::feedback_pins[i], INPUT);
+#endif
     for (unsigned i = 0; i < esu::channel_count; ++i) {
         digitalWrite(esu::pins[i].relay, LOW);
         pinMode(esu::pins[i].relay, OUTPUT);

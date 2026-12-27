@@ -571,6 +571,10 @@
     "netclass_assignments": null,
     "netclass_patterns": [
       {
+        "pattern": "/*_PICK",
+        "netclass": "Sense"
+      },
+      {
         "pattern": "+3V3",
         "netclass": "Sense"
       },

@@ -13,9 +13,9 @@ BAUD = 115200
 
 
 def revision_channels(revision):
-    if revision not in ('v1', 'v2', 'v3'):
-        raise ValueError('board_version must be v1, v2, or v3')
-    return CHANNELS[:{'v1': 2, 'v2': 3, 'v3': 4}[revision]]
+    if revision not in ('v1', 'v2', 'v3', 'v2.1', 'v3.1'):
+        raise ValueError('board_version must be v1, v2, v3, v2.1 or v3.1')
+    return CHANNELS[:{'v1': 2, 'v2': 3, 'v3': 4, 'v2.1': 3, 'v3.1': 4}[revision]]
 
 
 def require_channel(channel, available):

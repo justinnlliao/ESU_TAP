@@ -2,7 +2,7 @@
 # ESU-TAP one-stop helper for a fresh clone or a `git pull` on Ubuntu 22.04 / ROS 2 Humble.
 #
 #   ./esu.sh setup                 one time: PlatformIO + ROS package (+ optional Docker agent image)
-#   ./esu.sh flash v1 pedal        build + flash: board v1|v2|v3, mode pedal|nopedal
+#   ./esu.sh flash v1 pedal        build + flash: board v1|v2|v3|v2.1|v3.1, mode pedal|nopedal
 #   ./esu.sh update                git pull, rebuild, offer to reflash the last board/mode
 #   ./esu.sh agent | logger | commander | mock   start one runtime piece
 #   ./esu.sh run [v2] [T01]        agent + logger + commander in tmux panes; ./esu.sh stop
@@ -42,9 +42,9 @@ remember()    { printf 'board=%s\nmode=%s\n' "$1" "$2" > "$STATE"; }
 
 check_board() {
   case "${1:-}" in
-    v1|v2|v3) ;;
-    "") die "Which board? Use v1, v2 or v3 (e.g. ./esu.sh flash v1 pedal)." ;;
-    *) die "Unknown board '$1': use v1, v2 or v3." ;;
+    v1|v2|v3|v2.1|v3.1) ;;
+    "") die "Which board? Use v1, v2, v3, v2.1 or v3.1 (e.g. ./esu.sh flash v1 pedal)." ;;
+    *) die "Unknown board '$1': use v1, v2, v3, v2.1 or v3.1." ;;
   esac
 }
 
@@ -58,7 +58,7 @@ normalize_mode() {
 
 board_or_saved() {
   local board="${1:-$(saved_board)}"
-  [[ -n "$board" ]] || die "No board given and none flashed from here yet. Add v1, v2 or v3."
+  [[ -n "$board" ]] || die "No board given and none flashed from here yet. Add v1, v2, v3, v2.1 or v3.1."
   check_board "$board"
   echo "$board"
 }
@@ -137,7 +137,7 @@ cmd_setup() {
       cmd_docker
     fi
   fi
-  say "Setup done. Next: ./esu.sh flash v1 pedal   (or nopedal; v2/v3 for newer boards)"
+  say "Setup done. Next: ./esu.sh flash v1 pedal   (or nopedal; match the exact PCB revision)"
 }
 
 cmd_docker() {

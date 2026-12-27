@@ -2,10 +2,23 @@
 #include <stdint.h>
 
 #ifndef ESU_BOARD_VERSION
-#error Select an explicit v1, v2, or v3 PlatformIO environment.
+#error Select an explicit PlatformIO environment for the PCB revision.
+#endif
+
+#ifndef ESU_SUPERVISED
+#define ESU_SUPERVISED 0
+#endif
+#if ESU_SUPERVISED && ESU_BOARD_VERSION == 1
+#error No supervised v1 profile exists.
 #endif
 
 namespace esu {
+#if ESU_SUPERVISED
+constexpr int run_pin = 32, transfer_pin = 39;
+constexpr int feedback_pins[] = {36, 13, 16, 4};
+// Initial bench settings. Measure contact travel, bounce and reset on the fixture.
+constexpr uint32_t settle_ms = 50, feedback_ms = 50;
+#endif
 struct ChannelPins { uint8_t sense, relay, led; };
 #if ESU_BOARD_VERSION == 1
 constexpr unsigned channel_count = 2;

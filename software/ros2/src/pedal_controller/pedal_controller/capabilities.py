@@ -32,4 +32,13 @@ def parse_capabilities(text, expected='auto'):
         raise ValueError(f'Invalid baud (expected {BAUD}) or snapshot state')
     if type(data.get('armed')) is not bool or not isinstance(data.get('firmware'), str):
         raise ValueError('Invalid firmware/armed fields')
+    if data['board'] in ('v2.1', 'v3.1'):
+        if (type(data.get('hardware_ready')) is not bool
+                or type(data.get('feedback_fault')) is not bool
+                or type(data.get('contacts')) is not int
+                or not 0 <= data['contacts'] < (1 << len(channels))
+                or (data['feedback_fault'] and data['hardware_ready'])
+                or (not data['hardware_ready'] and (data['armed'] or data['state']))
+                or data['state'] & (data['state'] - 1)):
+            raise ValueError('Invalid supervised board status')
     return data

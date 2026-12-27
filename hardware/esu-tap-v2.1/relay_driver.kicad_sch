@@ -59,7 +59,7 @@
 					)
 				)
 			)
-			(property "Description" ""
+			(property "Description" "N-Channel 30 V 5.7A (Ta) 1.4W (Ta) Surface Mount SOT-23-3"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -68,6 +68,7 @@
 					(font
 						(size 1.27 1.27)
 					)
+					(justify bottom)
 				)
 			)
 			(property "MF" "Alpha & Omega Semiconductor"
@@ -178,18 +179,6 @@
 					(justify bottom)
 				)
 			)
-			(property "Description_1" "N-Channel 30 V 5.7A (Ta) 1.4W (Ta) Surface Mount SOT-23-3"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(justify bottom)
-				)
-			)
 			(property "Availability" "In Stock"
 				(at 0 0 0)
 				(show_name no)
@@ -217,7 +206,8 @@
 			(symbol "AO3400A_0_0"
 				(polyline
 					(pts
-						(xy 0 2.54) (xy 0 -2.54)
+						(xy 0 2.54)
+						(xy 0 -2.54)
 					)
 					(stroke
 						(width 0.254)
@@ -229,7 +219,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 3.175) (xy 0.762 2.54)
+						(xy 0.762 3.175)
+						(xy 0.762 2.54)
 					)
 					(stroke
 						(width 0.254)
@@ -241,7 +232,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 2.54) (xy 0.762 1.905)
+						(xy 0.762 2.54)
+						(xy 0.762 1.905)
 					)
 					(stroke
 						(width 0.254)
@@ -253,7 +245,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 2.54) (xy 3.81 2.54)
+						(xy 0.762 2.54)
+						(xy 3.81 2.54)
 					)
 					(stroke
 						(width 0.1524)
@@ -265,7 +258,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 0.762) (xy 0.762 0)
+						(xy 0.762 0.762)
+						(xy 0.762 0)
 					)
 					(stroke
 						(width 0.254)
@@ -277,7 +271,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 0) (xy 0.762 -0.762)
+						(xy 0.762 0)
+						(xy 0.762 -0.762)
 					)
 					(stroke
 						(width 0.254)
@@ -289,7 +284,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 0) (xy 2.54 0)
+						(xy 0.762 0)
+						(xy 2.54 0)
 					)
 					(stroke
 						(width 0.1524)
@@ -301,7 +297,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 -1.905) (xy 0.762 -2.54)
+						(xy 0.762 -1.905)
+						(xy 0.762 -2.54)
 					)
 					(stroke
 						(width 0.254)
@@ -313,7 +310,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 -2.54) (xy 0.762 -3.175)
+						(xy 0.762 -2.54)
+						(xy 0.762 -3.175)
 					)
 					(stroke
 						(width 0.254)
@@ -325,7 +323,10 @@
 				)
 				(polyline
 					(pts
-						(xy 1.016 0) (xy 2.032 0.762) (xy 2.032 -0.762) (xy 1.016 0)
+						(xy 1.016 0)
+						(xy 2.032 0.762)
+						(xy 2.032 -0.762)
+						(xy 1.016 0)
 					)
 					(stroke
 						(width 0.1524)
@@ -348,7 +349,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 0) (xy 2.54 -2.54)
+						(xy 2.54 0)
+						(xy 2.54 -2.54)
 					)
 					(stroke
 						(width 0.1524)
@@ -360,7 +362,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 -2.54) (xy 0.762 -2.54)
+						(xy 2.54 -2.54)
+						(xy 0.762 -2.54)
 					)
 					(stroke
 						(width 0.1524)
@@ -372,7 +375,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 -2.54) (xy 3.81 -2.54)
+						(xy 2.54 -2.54)
+						(xy 3.81 -2.54)
 					)
 					(stroke
 						(width 0.1524)
@@ -395,7 +399,8 @@
 				)
 				(polyline
 					(pts
-						(xy 3.81 2.54) (xy 3.81 0.508)
+						(xy 3.81 2.54)
+						(xy 3.81 0.508)
 					)
 					(stroke
 						(width 0.1524)
@@ -407,7 +412,8 @@
 				)
 				(polyline
 					(pts
-						(xy 3.81 0.508) (xy 3.302 0.508)
+						(xy 3.81 0.508)
+						(xy 3.302 0.508)
 					)
 					(stroke
 						(width 0.1524)
@@ -419,7 +425,8 @@
 				)
 				(polyline
 					(pts
-						(xy 3.81 0.508) (xy 3.81 -2.54)
+						(xy 3.81 0.508)
+						(xy 3.81 -2.54)
 					)
 					(stroke
 						(width 0.1524)
@@ -431,7 +438,10 @@
 				)
 				(polyline
 					(pts
-						(xy 3.81 0.508) (xy 3.302 -0.254) (xy 4.318 -0.254) (xy 3.81 0.508)
+						(xy 3.81 0.508)
+						(xy 3.302 -0.254)
+						(xy 4.318 -0.254)
+						(xy 3.81 0.508)
 					)
 					(stroke
 						(width 0.1524)
@@ -443,7 +453,8 @@
 				)
 				(polyline
 					(pts
-						(xy 4.318 0.508) (xy 3.81 0.508)
+						(xy 4.318 0.508)
+						(xy 3.81 0.508)
 					)
 					(stroke
 						(width 0.1524)
@@ -603,7 +614,11 @@
 			(symbol "R_Small_US_1_1"
 				(polyline
 					(pts
-						(xy 0 1.524) (xy 1.016 1.143) (xy 0 0.762) (xy -1.016 0.381) (xy 0 0)
+						(xy 0 1.524)
+						(xy 1.016 1.143)
+						(xy 0 0.762)
+						(xy -1.016 0.381)
+						(xy 0 0)
 					)
 					(stroke
 						(width 0)
@@ -615,7 +630,11 @@
 				)
 				(polyline
 					(pts
-						(xy 0 0) (xy 1.016 -0.381) (xy 0 -0.762) (xy -1.016 -1.143) (xy 0 -1.524)
+						(xy 0 0)
+						(xy 1.016 -0.381)
+						(xy 0 -0.762)
+						(xy -1.016 -1.143)
+						(xy 0 -1.524)
 					)
 					(stroke
 						(width 0)
@@ -776,7 +795,8 @@
 			(symbol "1N4148W_0_1"
 				(polyline
 					(pts
-						(xy -1.27 1.27) (xy -1.27 -1.27)
+						(xy -1.27 1.27)
+						(xy -1.27 -1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -788,7 +808,10 @@
 				)
 				(polyline
 					(pts
-						(xy 1.27 1.27) (xy 1.27 -1.27) (xy -1.27 0) (xy 1.27 1.27)
+						(xy 1.27 1.27)
+						(xy 1.27 -1.27)
+						(xy -1.27 0)
+						(xy 1.27 1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -800,7 +823,8 @@
 				)
 				(polyline
 					(pts
-						(xy 1.27 0) (xy -1.27 0)
+						(xy 1.27 0)
+						(xy -1.27 0)
 					)
 					(stroke
 						(width 0)
@@ -990,7 +1014,8 @@
 				)
 				(polyline
 					(pts
-						(xy -7.62 1.78) (xy -7.62 5.08)
+						(xy -7.62 1.78)
+						(xy -7.62 5.08)
 					)
 					(stroke
 						(width 0)
@@ -1002,7 +1027,8 @@
 				)
 				(polyline
 					(pts
-						(xy -7.62 -1.52) (xy -7.62 -5.08)
+						(xy -7.62 -1.52)
+						(xy -7.62 -5.08)
 					)
 					(stroke
 						(width 0)
@@ -1014,7 +1040,10 @@
 				)
 				(polyline
 					(pts
-						(xy -2.54 5.08) (xy -2.54 1.02) (xy 0.51 1.02) (xy -0.51 1.27)
+						(xy -2.54 5.08)
+						(xy -2.54 1.02)
+						(xy 0.51 1.02)
+						(xy -0.51 1.27)
 					)
 					(stroke
 						(width 0)
@@ -1026,7 +1055,10 @@
 				)
 				(polyline
 					(pts
-						(xy -2.54 -5.08) (xy -2.54 -1.02) (xy 0.51 -1.02) (xy -0.51 -1.27)
+						(xy -2.54 -5.08)
+						(xy -2.54 -1.02)
+						(xy 0.51 -1.02)
+						(xy -0.51 -1.27)
 					)
 					(stroke
 						(width 0)
@@ -1038,7 +1070,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.51 1.02) (xy -0.51 0.76)
+						(xy 0.51 1.02)
+						(xy -0.51 0.76)
 					)
 					(stroke
 						(width 0)
@@ -1050,7 +1083,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.51 -1.02) (xy -0.51 -0.76)
+						(xy 0.51 -1.02)
+						(xy -0.51 -0.76)
 					)
 					(stroke
 						(width 0)
@@ -1062,7 +1096,9 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 5.08) (xy 2.54 3.05) (xy 1.27 1.02)
+						(xy 2.54 5.08)
+						(xy 2.54 3.05)
+						(xy 1.27 1.02)
 					)
 					(stroke
 						(width 0)
@@ -1074,7 +1110,9 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 -5.08) (xy 2.54 -3.05) (xy 1.27 -0.76)
+						(xy 2.54 -5.08)
+						(xy 2.54 -3.05)
+						(xy 1.27 -0.76)
 					)
 					(stroke
 						(width 0)
@@ -1086,7 +1124,8 @@
 				)
 				(polyline
 					(pts
-						(xy 4.57 1.02) (xy 5.59 0.76)
+						(xy 4.57 1.02)
+						(xy 5.59 0.76)
 					)
 					(stroke
 						(width 0)
@@ -1098,7 +1137,8 @@
 				)
 				(polyline
 					(pts
-						(xy 4.57 -1.02) (xy 5.59 -0.76)
+						(xy 4.57 -1.02)
+						(xy 5.59 -0.76)
 					)
 					(stroke
 						(width 0)
@@ -1110,7 +1150,10 @@
 				)
 				(polyline
 					(pts
-						(xy 7.62 5.08) (xy 7.62 1.02) (xy 4.57 1.02) (xy 5.59 1.27)
+						(xy 7.62 5.08)
+						(xy 7.62 1.02)
+						(xy 4.57 1.02)
+						(xy 5.59 1.27)
 					)
 					(stroke
 						(width 0)
@@ -1122,7 +1165,10 @@
 				)
 				(polyline
 					(pts
-						(xy 7.62 -5.08) (xy 7.62 -1.02) (xy 4.57 -1.02) (xy 5.59 -1.27)
+						(xy 7.62 -5.08)
+						(xy 7.62 -1.02)
+						(xy 4.57 -1.02)
+						(xy 5.59 -1.27)
 					)
 					(stroke
 						(width 0)
@@ -1379,7 +1425,8 @@
 			(symbol "+5V_0_1"
 				(polyline
 					(pts
-						(xy -0.762 1.27) (xy 0 2.54)
+						(xy -0.762 1.27)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -1391,7 +1438,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 2.54) (xy 0.762 1.27)
+						(xy 0 2.54)
+						(xy 0.762 1.27)
 					)
 					(stroke
 						(width 0)
@@ -1403,7 +1451,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 2.54)
+						(xy 0 0)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -1518,7 +1567,12 @@
 			(symbol "GND_0_1"
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27)
+						(xy 0 0)
+						(xy 0 -1.27)
+						(xy 1.27 -1.27)
+						(xy 0 -2.54)
+						(xy -1.27 -1.27)
+						(xy 0 -1.27)
 					)
 					(stroke
 						(width 0)
@@ -1575,14 +1629,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "e00b3875-1ca7-4fc2-b615-f6c15543a28c")
-	)
-	(no_connect
-		(at 157.48 105.41)
-		(uuid "1b6e6ffd-9d67-423d-b133-e1084b4c2275")
-	)
-	(no_connect
-		(at 152.4 105.41)
-		(uuid "3d3d5836-c7d2-4f46-b988-47e437fb8286")
 	)
 	(no_connect
 		(at 147.32 90.17)
@@ -2658,5 +2704,101 @@
 				)
 			)
 		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 152.4 105.41 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "951f40d1-e6b1-5685-b254-a14b998e2150")
+		(property "Reference" "#PWR750"
+			(at 146.05 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 152.4 109.22 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 152.4 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 152.4 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 152.4 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "cbbe512c-ec37-59df-846f-3e3f67633c8b")
+		)
+		(instances
+			(project "esu_tap_v2_1"
+				(path "/a95291a4-284f-470e-b313-ae7d3223205c/43eddbc6-093d-4db0-b8f2-d25fa52d9a35"
+					(reference "#PWR750")
+					(unit 1)
+				)
+				(path "/a95291a4-284f-470e-b313-ae7d3223205c/452fe88c-f543-43e8-a0c2-3bee94661544"
+					(reference "#PWR751")
+					(unit 1)
+				)
+				(path "/a95291a4-284f-470e-b313-ae7d3223205c/c09addc8-0a58-4bed-9ed3-747ec35ac32b"
+					(reference "#PWR752")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(hierarchical_label "FB"
+		(shape output)
+		(at 157.48 105.41 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3c52c046-fa2f-56c3-9dd0-66ed0392afa3")
 	)
 )

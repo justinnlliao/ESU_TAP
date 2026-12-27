@@ -103,6 +103,21 @@ def load_class(filename, class_name, **extra):
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_supervised_capabilities_require_exact_revision_and_feedback(self):
+        for board, count in (('v2.1', 3), ('v3.1', 4)):
+            status = dict(board=board, firmware='bench', protocol=2, baud=BAUD,
+                          channel_count=count, pedal_connected=True, offline_pedals=True,
+                          requires_arm=True, watchdog=True, lease_ms=500, refresh_ms=100,
+                          state=0, armed=False, boot_id=1, dropped_events=0,
+                          contacts=0, feedback_fault=False, hardware_ready=True)
+            self.assertEqual(parse_capabilities(json.dumps(status), board), status)
+            with self.assertRaises(ValueError):
+                parse_capabilities(json.dumps(status), board[:2])
+            for invalid in (dict(contacts=1 << count), dict(contacts=None), dict(state=3),
+                            dict(feedback_fault=True), dict(hardware_ready=False, armed=True)):
+                with self.assertRaises(ValueError):
+                    parse_capabilities(json.dumps({**status, **invalid}), board)
+
     def test_all_revisions_source_is_last(self):
         for revision, count in (('v1', 2), ('v2', 3), ('v3', 4)):
             self.assertEqual(len(revision_channels(revision)), count)
@@ -534,6 +549,16 @@ class DeviceClientTests(unittest.TestCase):
             self.device.arm()
         self.device.session.all_off.assert_called_once()
         self.device.session.arm.assert_not_called()
+
+    def test_contact_fault_or_incomplete_transfer_blocks_rearm(self):
+        self.device.info = self.info
+        for status in (dict(hardware_ready=False), dict(contacts=1), dict(feedback_fault=True)):
+            self.device.session = Mock()
+            with patch.object(self.device, 'read_capabilities', return_value={**self.info, **status}):
+                with self.assertRaises(RuntimeError):
+                    self.device.arm()
+            self.device.session.all_off.assert_called_once()
+            self.device.session.arm.assert_not_called()
 
     def test_changed_refresh_blocks_rearm(self):
         self.device.info = self.info

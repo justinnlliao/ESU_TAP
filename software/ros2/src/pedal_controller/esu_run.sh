@@ -30,8 +30,8 @@ ros_env() {
 
 board_arg() {
   case "${1:-}" in
-    v1|v2|v3) ;;
-    *) die "give the board revision: v1, v2 or v3" ;;
+    v1|v2|v3|v2.1|v3.1) ;;
+    *) die "give the board revision: v1, v2, v3, v2.1 or v3.1" ;;
   esac
 }
 
@@ -99,7 +99,7 @@ cmd_stop() {
 }
 
 case "${1:-}" in
-  v1|v2|v3) cmd_run "$@" ;;
+  v1|v2|v3|v2.1|v3.1) cmd_run "$@" ;;
   agent) cmd_agent ;;
   logger) shift; cmd_logger "$@" ;;
   commander) shift; cmd_commander "$@" ;;

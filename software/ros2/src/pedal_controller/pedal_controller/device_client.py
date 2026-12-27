@@ -61,6 +61,12 @@ class DeviceClient:
                                'reflashed between pedal and standalone modes; restart client')
         # Explicit human/fixture request only. A reboot never auto-rearms.
         self.info = fresh
+        if fresh.get('feedback_fault'):
+            self.session.all_off()
+            raise RuntimeError('Relay feedback fault. Inspect the disconnected fixture before reset.')
+        if not fresh.get('hardware_ready', True) or fresh.get('contacts', 0):
+            self.session.all_off()
+            raise RuntimeError('Check J8, hardware ARM and relay release on the disconnected fixture.')
         return self.session.arm()
 
     def set_arm(self, on):

@@ -20,6 +20,7 @@ class MockEsuNode(Node):
             self.declare_parameter(name, default)
         self.board = self.get_parameter('board_version').value
         self.pedal_connected = bool(self.get_parameter('pedal_connected').value)
+        self.supervised = self.board in ('v2.1', 'v3.1')
         self.channels = revision_channels(self.board)
         self.sim_channel = require_channel(self.get_parameter('sim_channel').value, self.channels)
         self.period = float(self.get_parameter('sim_period_s').value)
@@ -70,6 +71,9 @@ class MockEsuNode(Node):
         def callback(request, response):
             self._expire()
             response.success = not request.data or self.armed
+            if self.supervised and request.data and any(
+                    self.commands[ch] or self.effective[ch] for ch in self.channels if ch != channel):
+                response.success = False
             if response.success:
                 self.commands[channel] = int(request.data)
                 self.renewed[channel] = time.monotonic()
@@ -79,12 +83,15 @@ class MockEsuNode(Node):
 
     def _capabilities(self, request, response):
         response.success = True
+        # Idealized fixture only. No relay failures or timing simulated.
+        state = sum(self.effective[ch] << i for i, ch in enumerate(self.channels))
+        extra = dict(hardware_ready=True, feedback_fault=False, contacts=state) if self.supervised else {}
         response.message = json.dumps(dict(
             protocol=2, firmware='3.2.0-bench-mock', board=self.board,
             channel_count=len(self.channels), watchdog=self.board != 'v1', baud=BAUD,
             lease_ms=500, refresh_ms=100, offline_pedals=self.pedal_connected,
             requires_arm=True, pedal_connected=self.pedal_connected,
-            armed=self.armed, state=sum(self.effective[ch] << i for i, ch in enumerate(self.channels)),
+            armed=self.armed, state=state, **extra,
             boot_id=self.boot_id, dropped_events=0))
         return response
 
