@@ -45,7 +45,7 @@ class DeviceClient:
             raise RuntimeError('Initial disarm/OFF not acknowledged')
         self.session.start()
         mode = ('pedal connected' if self.info['pedal_connected']
-                else 'STANDALONE: pedal inputs ignored')
+                else 'STANDALONE (pedal telemetry disabled)')
         self.node.get_logger().info(
             f"Firmware {self.info['firmware']}, profile {self.info['board']}, "
             f"channels {self.channels}, {mode}, lease {self.info['lease_ms']} ms; "
@@ -66,7 +66,7 @@ class DeviceClient:
             raise RuntimeError('Relay feedback fault. Inspect the disconnected fixture before reset.')
         if not fresh.get('hardware_ready', True) or fresh.get('contacts', 0):
             self.session.all_off()
-            raise RuntimeError('Check J8, hardware ARM and relay release on the disconnected fixture.')
+            raise RuntimeError('Check supply, pedal release, relay feedback and SW1 on the disconnected fixture.')
         return self.session.arm()
 
     def set_arm(self, on):

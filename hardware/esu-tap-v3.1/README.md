@@ -1,20 +1,22 @@
 # ESU-TAP v3.1
 
-**Unbuilt bench candidate.** Open [the KiCad 10 project](esu_tap_v3_1.kicad_pro)
-in this checkout. It shares the [v3 libraries](../esu-tap-v3/libraries).
-The eight relays serve CUT, COAG, bipolar and LigaSure. The outline, terminal
-locations, channel GPIOs and watchdog heartbeat match v3. Use the **v3.1**
-firmware profile for the new run, transfer and contact feedback lines.
+**Unbuilt candidate for a passive bench fixture. Keep the generator
+disconnected.** Open the [KiCad 10 project](esu_tap_v3_1.kicad_pro)
+in this checkout. Read the [wiring, electrical limits and test plan](../RELAY_PERMIT.md)
+before connecting any pedals or instrumentation.
 
-Build from the repository root on the supported host with
-`python3 software/esu.py build --board v3.1`. The PlatformIO environment
-is `v3_1`. An older image leaves MCU_RUN undriven and the board inhibited.
+The four channels cover CUT, COAG, bipolar and LigaSure.
+The original terminal positions and pin order are retained. Each
+normally open pedal and its return pass straight through. The separate
+computer branch has a 100 Ω series resistor. The powered detector applies
+a floating bias to the terminals. No extra pedal contact or wiring is
+required. A held pedal remains closed through a reset or power loss.
 
-Read the [relay power design, new parts and fixture checks](../RELAY_PERMIT.md).
-The front ARM button and rear components require two-sided assembly.
-U10 monitors the heartbeat. Q11 and Q12 control the coil supply. D8 clamps
-the bypass coils. The blue D7 monitors the switched rail through R18.
-ARM requires the fixture's independent pedal-release contact on J8.
-Keep J8 open if the fixture cannot provide it. Never jumper J8.
+Use the current `v3_1` firmware and host code from the same commit.
+Run `python3 software/esu.py build --board v3.1` for a bench build.
+Older images for the earlier .1 transfer circuit are incompatible.
+SW1 enables computer control after release. A physical press clears
+the permit. The blue indicator shows switched coil power.
 
-Keep the generator disconnected. Do not use v3 manufacturing exports for v3.1.
+The design uses both PCB sides. Generate new review exports from this
+revision. Parent-board fabrication files are incompatible.

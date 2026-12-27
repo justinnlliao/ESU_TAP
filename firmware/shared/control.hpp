@@ -12,8 +12,8 @@ struct Controller {
     // the caller still reports the hand-over with an unchanged-state message.
     bool takeover_unchanged = false;
     bool raw[4] = {}, sensed[4] = {}, command[4] = {};
-    bool desired[4] = {};   // sensed OR command, before the break-before-make interlock
-    bool effective[4] = {}; // what the relays/LEDs are driven to and what telemetry reports
+    bool desired[4] = {};   // relay request before the computer interlock
+    bool effective[4] = {}; // coil drive only on direct-wired boards
     // Per-sample output edges and who caused them: 0 pedal, 1 computer, 3 takeover.
     bool edge[4] = {};
     uint8_t edge_source[4] = {}, cause[4] = {};
@@ -22,10 +22,17 @@ struct Controller {
 
 #if ESU_SUPERVISED
     bool ready = false, qualifying = false, fault = false;
+    bool sense_valid = false, require_drop = false;
+    uint8_t manual_bits() const {
+        uint8_t result = 0;
+        if (pedal_connected && sense_valid)
+            for (unsigned i = 0; i < channel_count; ++i) result |= unsigned(sensed[i]) << i;
+        return result;
+    }
     uint8_t contacts = 0; // Auxiliary NO contacts only, never generator state.
     uint32_t quiet_since = 0, drive_changed[4] = {};
 
-    void supervise(bool transfer, uint8_t feedback, uint32_t now) {
+    void supervise(bool permit, uint8_t feedback, uint32_t now) {
         contacts = feedback;
         for (unsigned i = 0; i < channel_count; ++i) {
             const bool closed = (contacts & (1u << i)) != 0;
@@ -33,12 +40,19 @@ struct Controller {
                 fault = true;
         }
         if (contacts & (contacts - 1)) fault = true;
-        unsigned pressed = 0;
-        for (unsigned i = 0; i < channel_count; ++i) pressed += raw[i] || sensed[i];
-        if (fault || !transfer || pressed > 1) {
+        bool pressed = false, down = false;
+        for (unsigned i = 0; i < channel_count; ++i) {
+            down |= raw[i];
+            pressed |= raw[i] || sensed[i];
+        }
+        // A press must drop the hardware latch. A stuck-high readback
+        // cannot substitute for a fresh low-to-high transition.
+        if (!permit) require_drop = false;
+        else if (down || !sense_valid) require_drop = true;
+        if (fault || !permit || !sense_valid || pressed || require_drop) {
             ready = qualifying = false;
         } else if (!ready) {
-            if (pressed || contacts) qualifying = false;
+            if (contacts) qualifying = false;
             else if (!qualifying) { quiet_since = now; qualifying = true; }
             else if (uint32_t(now - quiet_since) >= settle_ms) ready = true;
         }
@@ -88,7 +102,9 @@ struct Controller {
         return true;
     }
 #if ESU_SUPERVISED
-    void sample(const bool inputs[4], uint32_t now, bool transfer, uint8_t feedback) {
+    void sample(const bool inputs[4], uint32_t now, bool permit, uint8_t feedback, bool valid = true) {
+        const uint8_t before = state_bits();
+        sense_valid = valid;
 #else
     void sample(const bool inputs[4], uint32_t now) {
 #endif
@@ -97,25 +113,35 @@ struct Controller {
         expire(now);
         bool sensed_changed[4] = {};
         for (unsigned i = 0; i < channel_count; ++i) {
-            // Standalone builds ignore the sense pins entirely.
+#if ESU_SUPERVISED
+            // Inhibit on the first sample, even in a standalone build.
+            const bool input = valid && inputs[i];
+            const bool immediate = input || !valid;
+#else
             const bool input = pedal_connected && inputs[i];
+            const bool immediate = false;
+#endif
             if (input != raw[i]) { raw[i] = input; raw_since[i] = now; }
-            if (uint32_t(now - raw_since[i]) >= debounce_ms && sensed[i] != raw[i]) {
+            if ((immediate || uint32_t(now - raw_since[i]) >= debounce_ms) && sensed[i] != raw[i]) {
                 sensed[i] = raw[i];
                 sensed_changed[i] = true;
             }
         }
 #if ESU_SUPERVISED
-        supervise(transfer, feedback, now);
-#endif
+        for (unsigned i = 0; i < channel_count; ++i)
+            took_over |= armed && raw[i];
+        supervise(permit, feedback, now);
+#else
         // Manual priority: a debounced pedal press ends autonomous control on
         // every channel. Re-entering it needs a deliberate re-arm (pedals released).
         for (unsigned i = 0; i < channel_count; ++i)
             if (sensed[i] && armed) { disarm(); took_over = true; break; }
+#endif
         for (unsigned i = 0; i < channel_count; ++i) {
-            bool want = sensed[i] || command[i]; // Local pedals work without ROS.
 #if ESU_SUPERVISED
-            want = want && ready;
+            const bool want = ready && command[i]; // Manual path is copper.
+#else
+            const bool want = sensed[i] || command[i];
 #endif
             if (want != desired[i]) {
                 desired[i] = want;
@@ -124,8 +150,8 @@ struct Controller {
             edge[i] = false;
         }
         // Break-before-make: open outputs first. A closing output waits until no
-        // output has opened within interlock_ms, i.e. the next 10 ms cycle, so two
-        // channels' contacts never overlap during a takeover or a fast switch.
+        // output has opened within interlock_ms, i.e. the next 10 ms cycle, for computer outputs.
+        // The controller cannot delay or interlock a physical pedal closure.
         bool takeover_edge = false;
         for (unsigned i = 0; i < channel_count; ++i)
             if (effective[i] && !desired[i]) {
@@ -146,12 +172,25 @@ struct Controller {
 #if ESU_SUPERVISED
         for (unsigned i = 0; i < channel_count; ++i)
             if (edge[i]) drive_changed[i] = now;
+        // Feedback tracks the actual drive. Publish manual | drive, so a
+        // same-line takeover does not manufacture a release and re-press.
+        const uint8_t after = state_bits();
+        takeover_edge = false;
+        for (unsigned i = 0; i < channel_count; ++i) {
+            edge[i] = ((before ^ after) & (1u << i)) != 0;
+            if (!edge[i]) continue;
+            edge_source[i] = sensed_changed[i] ? 0 : took_over ? 3 : 1;
+            takeover_edge |= edge_source[i] == 3;
+        }
 #endif
         takeover_unchanged = took_over && !takeover_edge;
     }
     uint8_t state_bits() const {
         uint8_t result = 0;
         for (unsigned i = 0; i < channel_count; ++i) result |= unsigned(effective[i]) << i;
+#if ESU_SUPERVISED
+        result |= manual_bits();
+#endif
         return result;
     }
 };

@@ -571,43 +571,15 @@
     "netclass_assignments": null,
     "netclass_patterns": [
       {
-        "pattern": "/*_PICK",
+        "pattern": "/*_OPEN",
+        "netclass": "Sense"
+      },
+      {
+        "pattern": "/*_SENSE",
         "netclass": "Sense"
       },
       {
         "pattern": "+3V3",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*CUT_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*CUT_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*COAG_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*COAG_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*BI_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*BI_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*LIGA_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*LIGA_EXT",
         "netclass": "Sense"
       },
       {
@@ -907,18 +879,6 @@
     [
       "43eddbc6-093d-4db0-b8f2-d25fa52d9a35",
       "COAG DRIVER"
-    ],
-    [
-      "9c5e1c8c-afec-4935-875e-5197a2a1283a",
-      "CUT INPUT"
-    ],
-    [
-      "9b0fe8f6-8022-488e-b71f-40762334b231",
-      "COAG INPUT"
-    ],
-    [
-      "01f172af-3a2f-4c45-b5b8-da5d1fea548e",
-      "BI INPUT"
     ]
   ],
   "text_variables": {},

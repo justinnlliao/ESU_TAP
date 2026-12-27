@@ -85,9 +85,14 @@ class MockEsuNode(Node):
         response.success = True
         # Idealized fixture only. No relay failures or timing simulated.
         state = sum(self.effective[ch] << i for i, ch in enumerate(self.channels))
-        extra = dict(hardware_ready=True, feedback_fault=False, contacts=state) if self.supervised else {}
+        extra = {}
+        if self.supervised:
+            # Ideal bench mock assumes a new SW1 press after release.
+            manual = sum(self.sensed[ch] << i for i, ch in enumerate(self.channels))
+            extra = dict(hardware_ready=not manual, feedback_fault=False, sense_valid=True,
+                         manual=manual, contacts=state & ~manual)
         response.message = json.dumps(dict(
-            protocol=2, firmware='3.2.0-bench-mock', board=self.board,
+            protocol=2, firmware='3.3.0-bench-mock' if self.supervised else '3.2.0-bench-mock', board=self.board,
             channel_count=len(self.channels), watchdog=self.board != 'v1', baud=BAUD,
             lease_ms=500, refresh_ms=100, offline_pedals=self.pedal_connected,
             requires_arm=True, pedal_connected=self.pedal_connected,
@@ -114,6 +119,16 @@ class MockEsuNode(Node):
         took_over = self.armed and any(self.sensed.values())
         if took_over:
             self._disarm()             # Manual priority: a press ends autonomous control.
+        if self.supervised and any(self.sensed.values()):
+            changed = self.effective != self.sensed
+            self.effective = self.sensed.copy()
+            self.desired = self.effective.copy()
+            if took_over:
+                self._publish(3)
+            elif changed:
+                self._publish(0)
+            self.previous_sensed = self.sensed.copy()
+            return
         for ch in self.channels:
             want = int(self.commands[ch] or self.sensed[ch])
             if want != self.desired[ch]:

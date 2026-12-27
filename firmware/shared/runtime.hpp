@@ -37,9 +37,10 @@ void control_task(void*) {
     for (;;) {
         bool inputs[4] = {};
         for (unsigned i = 0; i < esu::channel_count; ++i)
-            inputs[i] = digitalRead(esu::pins[i].sense) == LOW;
+            inputs[i] = digitalRead(esu::pins[i].sense) == (ESU_SUPERVISED ? HIGH : LOW);
 #if ESU_SUPERVISED
-        const bool transfer = digitalRead(esu::transfer_pin) == HIGH;
+        const bool valid = digitalRead(esu::power_bad_pin) == LOW;
+        const bool permit = digitalRead(esu::permit_pin) == HIGH;
         uint8_t feedback = 0;
         for (unsigned i = 0; i < esu::channel_count; ++i)
             if (digitalRead(esu::feedback_pins[i]) == LOW) feedback |= 1u << i;
@@ -51,7 +52,7 @@ void control_task(void*) {
         // sample() applies break-before-make: in one cycle outputs only open or
         // only close, so the write order below cannot overlap two channels.
 #if ESU_SUPERVISED
-        control.sample(inputs, now, transfer, feedback);
+        control.sample(inputs, now, permit, feedback, valid);
         const bool running = !control.fault;
         digitalWrite(esu::run_pin, running ? HIGH : LOW);
 #else
@@ -60,7 +61,8 @@ void control_task(void*) {
 #endif
         for (unsigned i = 0; i < esu::channel_count; ++i) {
             digitalWrite(esu::pins[i].relay, control.effective[i] ? HIGH : LOW);
-            digitalWrite(esu::pins[i].led, control.effective[i] ? HIGH : LOW);
+            digitalWrite(esu::pins[i].led, (control.state_bits() & (1u << i)) ? HIGH : LOW);
+#if !ESU_SUPERVISED
             if (control.edge[i]) {
                 previous ^= 1u << i;
                 // Source: 0 pedal edge, 1 computer edge, 3 computer channel dropped by
@@ -69,11 +71,24 @@ void control_task(void*) {
                 if (control.connected)
                     changed[count++] = {previous | (control.edge_source[i] << 4), generation};
             }
+#endif
         }
+#if ESU_SUPERVISED
+        // Publish one snapshot per sample. Replaying channel edges one by one
+        // would invent an intermediate state on cross-channel takeover.
+        const uint8_t state = control.state_bits();
+        if (control.connected && (previous != state || control.took_over)) {
+            int32_t source = control.took_over ? 3 : 1;
+            for (unsigned i = 0; i < esu::channel_count && !control.took_over; ++i)
+                if (control.edge[i] && control.edge_source[i] == 0) source = 0;
+            changed[count++] = {state | (source << 4), generation};
+        }
+#else
         // A takeover that opened no computer output (same channel, or nothing was
         // commanded) is still reported: current state with source 3.
         if (control.takeover_unchanged && control.connected)
             changed[count++] = {int32_t(control.state_bits() | (3 << 4)), generation};
+#endif
         control_ready = true;
         portEXIT_CRITICAL(&control_lock);
         for (unsigned i = 0; i < count; ++i) {
@@ -137,24 +152,27 @@ void capabilities(const void*, void* resp) {
     const uint32_t drops = dropped;
 #if ESU_SUPERVISED
     const bool ready = control.ready, fault = control.fault;
-    const unsigned contacts = control.contacts;
+    const unsigned contacts = control.contacts, manual = control.manual_bits();
+    const bool valid = control.sense_valid;
 #endif
     portEXIT_CRITICAL(&control_lock);
     const int size = snprintf(capability_buffer, sizeof(capability_buffer),
-        "{\"protocol\":2,\"firmware\":\"3.2.0-bench\",\"board\":\"v%d%s\","
+        "{\"protocol\":2,\"firmware\":\"%s\",\"board\":\"v%d%s\","
         "\"channel_count\":%u,\"watchdog\":%s,\"baud\":%u,\"lease_ms\":%u,"
         "\"refresh_ms\":%u,\"offline_pedals\":%s,\"requires_arm\":true,"
         "\"pedal_connected\":%s,"
 #if ESU_SUPERVISED
         "\"hardware_ready\":%s,\"feedback_fault\":%s,\"contacts\":%u,"
+        "\"manual\":%u,\"sense_valid\":%s,"
 #endif
         "\"armed\":%s,\"state\":%u,\"boot_id\":%u,\"dropped_events\":%u}",
+        ESU_SUPERVISED ? "3.3.0-bench" : "3.2.0-bench",
         ESU_BOARD_VERSION, ESU_SUPERVISED ? ".1" : "", esu::channel_count, esu::watchdog_pin >= 0 ? "true" : "false",
         unsigned(esu::baud), unsigned(esu::lease_ms), unsigned(esu::refresh_ms),
-        // A standalone image ignores the pedal, so it has no offline pedal path.
+        // These mode flags describe pedal telemetry. Copper remains present on .1.
         esu::pedal_connected ? "true" : "false", esu::pedal_connected ? "true" : "false",
 #if ESU_SUPERVISED
-        ready ? "true" : "false", fault ? "true" : "false", contacts,
+        ready ? "true" : "false", fault ? "true" : "false", contacts, manual, valid ? "true" : "false",
 #endif
         armed ? "true" : "false", state, unsigned(boot_id), unsigned(drops));
     rs->success = size > 0 && size < int(sizeof(capability_buffer));
@@ -273,7 +291,8 @@ void setup() {
 #if ESU_SUPERVISED
     digitalWrite(esu::run_pin, LOW);
     pinMode(esu::run_pin, OUTPUT);
-    pinMode(esu::transfer_pin, INPUT);
+    pinMode(esu::permit_pin, INPUT);
+    pinMode(esu::power_bad_pin, INPUT);
     for (unsigned i = 0; i < esu::channel_count; ++i) pinMode(esu::feedback_pins[i], INPUT);
 #endif
     for (unsigned i = 0; i < esu::channel_count; ++i) {
@@ -281,9 +300,13 @@ void setup() {
         pinMode(esu::pins[i].relay, OUTPUT);
         digitalWrite(esu::pins[i].led, LOW);
         pinMode(esu::pins[i].led, OUTPUT);
+#if ESU_SUPERVISED
+        pinMode(esu::pins[i].sense, INPUT); // U15 drives HIGH on a press.
+#else
         // Board pull-ups hold released inputs HIGH. GPIO34-39 are input-only with
         // no internal pull-up; other sense pins add the internal one as backup.
         pinMode(esu::pins[i].sense, esu::pins[i].sense >= 34 ? INPUT : INPUT_PULLUP);
+#endif
     }
     if (esu::watchdog_pin >= 0) {
         digitalWrite(esu::watchdog_pin, LOW); pinMode(esu::watchdog_pin, OUTPUT);

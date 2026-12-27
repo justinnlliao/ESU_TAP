@@ -64,16 +64,40 @@ int main() {
     inputs[0] = false;
     local.sample(inputs, 90, true, 0);
     local.sample(inputs, 130, true, 0);
-    assert(!local.state_bits() && local.ready != pedal_connected);
+    assert(local.state_bits() == (pedal_connected ? 2 : 0) && !local.ready);
     inputs[1] = false;
     local.sample(inputs, 140, true, 0);
     local.sample(inputs, 180, true, 0);
     local.sample(inputs, 240, true, 0);
-    assert(local.ready);
-    inputs[1] = true;
-    local.sample(inputs, 250, true, 0);
-    local.sample(inputs, 290, true, 0);
-    assert(local.state_bits() == (pedal_connected ? 2 : 0));
-    local.sample(inputs, 300, false, 0);
-    assert(!local.ready && !local.state_bits());
+    assert(!local.ready); // Stuck-high permit must not resurrect control.
+    for (unsigned drive = 0; drive < channel_count; ++drive) {
+        for (unsigned pedal = 0; pedal < channel_count; ++pedal) {
+            Controller h;
+            h.set_connected(true);
+            h.sample(inputs, 0, true, 0);
+            h.sample(inputs, 60, true, 0);
+            assert(h.arm(true) && h.request(drive, true, 61));
+            h.sample(inputs, 70, true, 0);
+            inputs[pedal] = true;
+            h.sample(inputs, 80, false, 1u << drive);
+            assert(h.took_over && !h.armed && !h.ready);
+            for (unsigned i = 0; i < channel_count; ++i)
+                assert(!h.effective[i] && !h.command[i]);
+            if (pedal_connected && drive == pedal)
+                assert(h.takeover_unchanged && !h.edge[pedal]);
+            h.sample(inputs, 150, false, 0);
+            assert(!h.fault && h.state_bits() == (pedal_connected ? 1u << pedal : 0u));
+            h.sample(inputs, 160, false, 0, false);
+            assert(!h.sense_valid && !h.state_bits() && !h.arm(true));
+            h.sample(inputs, 200, false, 0);
+            assert(!h.arm(true) && !h.effective[pedal]);
+            inputs[pedal] = false;
+            h.sample(inputs, 210, false, 0);
+            h.sample(inputs, 250, false, 0);
+            assert(!h.arm(true) && !h.state_bits());
+            h.sample(inputs, 270, true, 0);
+            h.sample(inputs, 330, true, 0);
+            assert(h.ready && !h.armed && !h.state_bits() && !h.fault);
+        }
+    }
 }

@@ -571,43 +571,15 @@
     "netclass_assignments": null,
     "netclass_patterns": [
       {
-        "pattern": "/*_PICK",
+        "pattern": "/*_OPEN",
+        "netclass": "Sense"
+      },
+      {
+        "pattern": "/*_SENSE",
         "netclass": "Sense"
       },
       {
         "pattern": "+3V3",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*CUT_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*CUT_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*COAG_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*COAG_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*BI_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*BI_EXT",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*LIGA_ISO",
-        "netclass": "Sense"
-      },
-      {
-        "pattern": "/*LIGA_EXT",
         "netclass": "Sense"
       },
       {
@@ -909,24 +881,8 @@
       "COAG DRIVER"
     ],
     [
-      "9c5e1c8c-afec-4935-875e-5197a2a1283a",
-      "CUT INPUT"
-    ],
-    [
-      "9b0fe8f6-8022-488e-b71f-40762334b231",
-      "COAG INPUT"
-    ],
-    [
-      "01f172af-3a2f-4c45-b5b8-da5d1fea548e",
-      "BI INPUT"
-    ],
-    [
       "c0542dbc-49b9-4154-83ec-0a5ec521c0a1",
       "LIGA DRIVER"
-    ],
-    [
-      "5636375b-82bd-47d7-874b-c8e841054995",
-      "LIGA INPUT"
     ]
   ],
   "text_variables": {},

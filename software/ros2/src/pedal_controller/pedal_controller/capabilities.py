@@ -37,8 +37,13 @@ def parse_capabilities(text, expected='auto'):
                 or type(data.get('feedback_fault')) is not bool
                 or type(data.get('contacts')) is not int
                 or not 0 <= data['contacts'] < (1 << len(channels))
-                or (data['feedback_fault'] and data['hardware_ready'])
-                or (not data['hardware_ready'] and (data['armed'] or data['state']))
-                or data['state'] & (data['state'] - 1)):
+                or type(data.get('sense_valid')) is not bool
+                or type(data.get('manual')) is not int
+                or not 0 <= data['manual'] < (1 << len(channels))
+                or (data['manual'] and not (data['sense_valid'] and data['pedal_connected']))
+                or (data['hardware_ready'] and (
+                    data['manual'] or data['feedback_fault'] or not data['sense_valid']
+                    or data['state'] & (data['state'] - 1)))
+                or (not data['hardware_ready'] and (data['armed'] or data['state'] != data['manual']))):
             raise ValueError('Invalid supervised board status')
     return data

@@ -14,7 +14,7 @@
 
 namespace esu {
 #if ESU_SUPERVISED
-constexpr int run_pin = 32, transfer_pin = 39;
+constexpr int run_pin = 32, permit_pin = 39, power_bad_pin = 5;
 constexpr int feedback_pins[] = {36, 13, 16, 4};
 // Initial bench settings. Measure contact travel, bounce and reset on the fixture.
 constexpr uint32_t settle_ms = 50, feedback_ms = 50;
@@ -37,8 +37,9 @@ constexpr ChannelPins pins[] = {{35, 26, 23}, {34, 27, 22}, {17, 19, 21}, {25, 3
 #endif
 // PEDAL_CONNECTED (default 1): a foot pedal is wired to the sense inputs.
 // Build with -DESU_PEDAL_CONNECTED=0 (software/esu.py --no-pedal) for
-// standalone/autonomous use: sense inputs are then ignored, so unwired
-// inputs cannot read as phantom presses. Only ROS commands drive relays.
+// standalone/autonomous use. Original boards ignore their sense pins so unwired
+// inputs cannot read as phantom presses. On .1 boards this selects telemetry
+// only. The wired pedal and its hardware inhibit are present in either build.
 #ifndef ESU_PEDAL_CONNECTED
 #define ESU_PEDAL_CONNECTED 1
 #endif

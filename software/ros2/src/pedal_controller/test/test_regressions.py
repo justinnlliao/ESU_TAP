@@ -109,7 +109,14 @@ class ProtocolTests(unittest.TestCase):
                           channel_count=count, pedal_connected=True, offline_pedals=True,
                           requires_arm=True, watchdog=True, lease_ms=500, refresh_ms=100,
                           state=0, armed=False, boot_id=1, dropped_events=0,
-                          contacts=0, feedback_fault=False, hardware_ready=True)
+                          contacts=0, feedback_fault=False, hardware_ready=True,
+                          manual=0, sense_valid=True)
+            held = dict(status, hardware_ready=False, manual=3, state=3)
+            self.assertEqual(parse_capabilities(json.dumps(held), board), held)
+            for bad in (dict(held, sense_valid=False), dict(held, armed=True),
+                        dict(held, state=1), dict(held, manual=None), dict(status, sense_valid=False)):
+                with self.assertRaises(ValueError):
+                    parse_capabilities(json.dumps(bad), board)
             self.assertEqual(parse_capabilities(json.dumps(status), board), status)
             with self.assertRaises(ValueError):
                 parse_capabilities(json.dumps(status), board[:2])

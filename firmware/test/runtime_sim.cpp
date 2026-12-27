@@ -159,12 +159,14 @@ static int relay_pin_count() {
     for (unsigned i = 0; i < esu::channel_count; ++i) on += relay(i);
     return on;
 }
-static void press(unsigned i, bool on) { pin_level[esu::pins[i].sense] = on ? 0 : 1; }
+static void press(unsigned i, bool on) { pin_level[esu::pins[i].sense] = ESU_SUPERVISED ? int(on) : int(!on); }
 
 int main() {
     for (auto& p : pin_level) p = 1;   // board pull-ups: released pedals read HIGH
 #if ESU_SUPERVISED
-    pin_level[esu::transfer_pin] = LOW;
+    pin_level[esu::permit_pin] = LOW;
+    pin_level[esu::power_bad_pin] = LOW;
+    for (unsigned i = 0; i < esu::channel_count; ++i) press(i, false);
 #endif
     setup();
     std::thread([] { for (;;) loop(); }).detach();
@@ -172,7 +174,7 @@ int main() {
 
     assert(baud == 115200);
     for (int i = 0; i < n; ++i) {
-        assert(pin_mode[esu::pins[i].sense] == (esu::pins[i].sense >= 34 ? INPUT : INPUT_PULLUP));
+        assert(pin_mode[esu::pins[i].sense] == (ESU_SUPERVISED || esu::pins[i].sense >= 34 ? INPUT : INPUT_PULLUP));
         assert(pin_mode[esu::pins[i].relay] == OUTPUT && relay(i) == 0);
     }
     delay(800);
@@ -193,27 +195,40 @@ int main() {
     assert(caps.find("\"hardware_ready\":false") != std::string::npos);
     assert(call("/esu/arm", true) == 0 && pin_level[esu::run_pin] == HIGH);
     press(0, true);
-    pin_level[esu::transfer_pin] = HIGH;
+    pin_level[esu::permit_pin] = HIGH;
     delay(110);
     assert(!relay_pin_count());
-    if (esu::pedal_connected) assert(call("/esu/arm", true) == 0);
+    assert(call("/esu/arm", true) == 0);
+    pin_level[esu::permit_pin] = LOW;
+    delay(40);
     press(0, false);
+    pin_level[esu::permit_pin] = HIGH;
     delay(140);
     assert(call("/esu/arm", true) == 1);
     assert(call("/esu/cut", true) == 1);
     assert(call("/esu/coag", true) == 0);
-    delay(20);
+    for (int ms = 0; ms < 100 && !relay(0); ++ms) delay(1);
     assert(relay(0));
     pin_level[esu::feedback_pins[0]] = LOW;
     delay(70);
     assert(call("/esu/capabilities", false, &caps) == 1);
     assert(caps.find("\"contacts\":1") != std::string::npos);
-    pin_level[esu::transfer_pin] = LOW;
-    delay(20);
+    press(0, true);
+    pin_level[esu::permit_pin] = LOW;
+    for (int ms = 0; ms < 100 && relay_pin_count(); ++ms) delay(1);
     assert(!relay_pin_count());
     pin_level[esu::feedback_pins[0]] = HIGH;
+    delay(60);
+    assert(call("/esu/capabilities", false, &caps) == 1);
+    assert(caps.find(esu::pedal_connected ? "\"manual\":1" : "\"manual\":0") != std::string::npos);
+    assert(caps.find("\"sense_valid\":true") != std::string::npos);
+    assert(pin_level[esu::pins[0].led] == int(esu::pedal_connected));
+    const auto seen = take();
+    assert(!seen.empty() && seen.back() == (esu::pedal_connected ? 0x31 : 0x30));
+    press(0, false);
+    delay(60);
     assert(call("/esu/cut", true) == 0);
-    pin_level[esu::transfer_pin] = HIGH;
+    pin_level[esu::permit_pin] = HIGH;
     delay(100);
     assert(call("/esu/cut", true) == 0);
     assert(call("/esu/arm", true) == 1);
@@ -251,7 +266,9 @@ int main() {
         assert(call(esu::services[n - 1], true) == 1);
         delay(60); assert(relay(n - 1) == 1);
         watch_overlap = 1;
-        press(0, true); delay(60);
+        press(0, true);
+        // Host scheduling can slip past the debounce and next control cycle.
+        for (int ms = 0; ms < 150 && !relay(0); ++ms) delay(1);
         watch_overlap = 0;
         assert(!control.armed && relay(n - 1) == 0 && relay(0) == 1);
         assert(overlaps == 0);                                       // break-before-make

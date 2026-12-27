@@ -99,55 +99,39 @@ def check_assembly(run, design, folder):
     print(f"{design.name} checked {len(drills)} via drills and {len(smd)} SMD supplier codes")
 
 
-def check_contacts(pins, channels):
-    """Ideal G6K contacts only. No pickup skew, bounce, welds, cable or load model."""
-    count = len(channels)
-    limit = 1 << count
+    return parts
 
-    def connected(drive, bypass_coils, pedals, switches):
-        groups = {}
 
-        def link(a, b):
-            joined = groups.get(a, {a}) | groups.get(b, {b})
-            for node in joined:
-                groups[node] = joined
+def check_contacts(parts, channels):
+    """Bounded DC model of the passive bench fixture, independent of relay timing."""
+    # The pin checks below establish the direct copper and resistor topology.
+    # Require the modeled resistance values in the actual exported BOM.
+    values = {31: '105k', 38: '120k', 43: '1k'}
+    for i in range(len(channels)):
+        values.update({50 + i: '100', 54 + i: '2.2k', 58 + i: '10k', 62 + i: '10k'})
+    for j in range(len(channels) - 1):
+        values.update({66 + 2*j: '47k', 67 + 2*j: '1k'})
+    for ref, value in values.items():
+        if parts[f'R{ref}']['Value'] != value + ' 1%':
+            raise ValueError(f'Wrong sense or interlock value at R{ref}')
 
-        coils = drive | (bypass_coils << count)
-        for i in range(count * 2):
-            ref = f"U{i + 2}."
-            picked = coils & (1 << i)
-            link(pins[ref + "3"], pins[ref + ("4" if picked else "2")])
-            link(pins[ref + "6"], pins[ref + ("5" if picked else "7")])
-        for i, channel in enumerate(channels):
-            if pedals & (1 << i):
-                link(f"/{channel}_EXT", f"/{returns[i]}_PED_COM")
-            if switches:
-                link(pins[f"U15.{(3, 6, 11, 14)[i]}"], pins[f"U15.{(2, 7, 10, 15)[i]}"])
-        return groups
-
-    returns = ("MONO", "MONO", "BI", "LIGA")
-    for commands, pedals, permit in product(range(limit), range(limit), (False, True)):
-        graph = connected(commands if permit else 0, limit - 1 if permit else 0, pedals, permit)
-        for i, channel in enumerate(channels):
-            terminal = graph.get(f"/GEN_{channel}", set())
-            active = f"/{returns[i]}_GEN_COM" in terminal
-            sensed = "GND" in graph.get(f"/{channel}_ISO", set())
-            contact = "GND" in graph.get(f"/{channel}_FB", set())
-            if (active != bool((commands if permit else pedals) & (1 << i))
-                    or sensed != bool(permit and pedals & (1 << i))
-                    or contact != bool(permit and commands & (1 << i))
-                    or "GND" in terminal or f"/{channel}_ISO" in terminal):
-                raise ValueError(f"Contact path error on {channel} at {commands}, {pedals}, {permit}")
-
-    # Evaluate either switch state for every combination of bypass relay positions.
-    # This guarantee is specific to released pedals and mutually exclusive throws.
-    sense_nets = {f"/{ch}_{suffix}" for ch in channels for suffix in ("PICK", "ISO")}
-    for position, switches in product(range(limit), (False, True)):
-        graph = connected(0, position, 0, switches)
-        for channel in channels:
-            if graph.get(f"/GEN_{channel}", set()) & sense_nets:
-                raise ValueError(f"Generator-to-sense overlap on {channel} at {position}")
-    print(f"Checked {2 * limit**2} settled states and {2 * limit} released-pedal transfer cases")
+    # Independent 1% errors. An unpowered high-Z receiver, no external bias.
+    # The 25 mV budget includes comparator error, input bias and noise.
+    # Treat the 5 ohm limit as total loop resistance, including shared returns.
+    worst = math.inf
+    for rail, a, b, c, d, load, pedal, command in product(
+            (4.5, 5.5), *((.99, 1.01),)*4, (1e6, math.inf), (False, True), (False, True)):
+        threshold = rail * d / (47*a + d)
+        conductance = 1/load + int(command)/(100*b) + int(pedal)/5
+        line = rail / (1 + 2200*c*conductance)
+        # A second monopolar channel can lift the shared return. Bound by
+        # one extra fully closed branch through the same five ohms.
+        shared = rail * 5 / (2200*.99) if pedal else 0
+        margin = (threshold - line - shared if pedal else line - threshold) - .025
+        worst = min(worst, margin)
+        if margin <= 0:
+            raise ValueError('Bench pedal and command voltages overlap')
+    print(f'Checked DC corners with {1000*worst:.1f} mV minimum modeled margin after allowance')
 
 
 def check(cli, version, tmp):
@@ -185,45 +169,43 @@ def check(cli, version, tmp):
             raise ValueError(f"{design.name} {command} failed\n{failures}")
         print(f"{design.name} {command} passed with {len(issues)} advisories")
 
-    check_assembly(run, design, tmp / design.name)
+    parts = check_assembly(run, design, tmp / design.name)
     old = pin_map(parent)
     new = pin_map(design)
     watchdog = f"U{version + 7}"
     raw = {"D1.1", "C2.2", "C3.2"}
-    removed = {f"D{version + 3}.1", f"D{version + 3}.2"}
     channels = ("CUT", "COAG", "BI", "LIGA")[:version + 1]
-    sense_resistors = {
-        channel: f"R{8 + 2 * (version - 2) + 2 * index}.1"
-        for index, channel in enumerate(channels)
-    }
-    sense_inputs = dict(zip(sense_resistors.values(), channels))
-    common = f"U{version + 4}"
+    domains = ("MONO", "BI", "LIGA")[:version]
+    removed = {"Q1", f"D{version + 3}", f"D{version + 5}", f"D{2 * version + 7}",
+               "D14", "D15", "D16", "J8"}
+    removed.update(f"U{i}" for i in range(version + 3, 2 * version + 4))
+    removed.update(f"R{i}" for i in range(2 * version + 4, 4 * version + 6))
+    if removed & set(parts):
+        raise ValueError(f"Unexpected transfer or obsolete parts: {removed & set(parts)}")
     changes = {
         watchdog + ".3": "/MCU_RUN", "U1.J2_7": "/MCU_RUN",
-        common + ".5": "/PERMIT", common + ".6": "/TRANSFER_OK", "U1.J2_4": "/TRANSFER_OK",
+        "U1.J2_4": "/PERMIT", "U1.J3_10": "/PWR_BAD",
     }
     feedback = ("J2_3", "J2_15", "J3_12", "J3_13")
-    transfers = (f"U{version + 3}.4", f"U{version + 3}.5", f"U{version + 5}.4", f"U{version + 6}.4")
-    protections = (f"D{2 * version + 7}.1", "D14.1", "D15.1", "D16.1")
     for i, channel in enumerate(channels):
-        changes[protections[i]] = changes[transfers[i]] = f"/{channel}_PICK"
         changes[f"U{i + 2}.5"] = changes["U1." + feedback[i]] = f"/{channel}_FB"
         changes[f"U{i + 2}.6"] = "GND"
+        changes[f"U{i + 2}.4"] = f"/{channel}_CMD"
 
     for pin, original in old.items():
-        if pin in removed:
-            if pin in new:
-                raise ValueError(f"Replaced series diode is still present at {pin}")
+        if pin.split('.')[0] in removed:
             continue
         expected = changes.get(pin, original)
         if pin in raw:
             expected = "/RAW_5V"
-        elif pin in {"Q1.1", watchdog + ".1"}:
+        elif pin == watchdog + ".1":
             expected = "/WD_OK"
         elif pin == "F1.2":
             expected = "/FUSED_IN"
-        elif pin in sense_inputs:
-            expected = f"/{sense_inputs[pin]}_ISO"
+        elif original.endswith("_PED_COM"):
+            expected = original.replace("_PED_COM", "_GEN_COM")
+        elif original.endswith("_EXT"):
+            expected = "/GEN_" + original[1:-4]
         if new.get(pin) != expected:
             raise ValueError(f"{pin} expected {expected}, got {new.get(pin)}")
 
@@ -232,51 +214,82 @@ def check(cli, version, tmp):
         if actual != expected:
             raise ValueError(f"{net} missing {expected - actual}, extra {actual - expected}")
 
-    coils = {f"U{n}.1" for n in range(2, 2 + 2 * len(channels))}
+    coils = {f"U{n}.1" for n in range(2, 2 + len(channels))}
     diodes = {f"D{n}.1" for n in range(2, 2 + len(channels))}
-    exact("+5V", coils | diodes | {f"D{version + 5}.1", f"R{4 * version + 6}.1",
+    exact("+5V", coils | diodes | {f"R{4 * version + 6}.1",
                                   "C16.1", "Q12.3", "D21.1"})
     exact("/FUSED_IN", {"F1.2", "Q11.3"})
-    exact("/RAW_5V", raw | {"Q11.2", "Q12.2", "C15.1", "R31.1", "R37.1", "R38.1"})
+    exact("/RAW_5V", raw | {"Q11.2", "Q12.2", "C15.1", "R31.1", "R37.1", "R38.1"}
+          | {f"U{16 + j}.1" for j in range(version)} | {f"C{20 + 4*j}.1" for j in range(version)})
     exact("/GATE_COIL", {"Q12.1", "Q13.3", "R37.2"})
     exact("/OV_DIV", {"R38.2", "R39.1", "U14.4"})
     exact("/VIN_DIV", {"R31.2", "R32.1", "U11.5"})
-    exact("/WD_OK", {"Q1.1", watchdog + ".1", "U11.3"})
+    exact("/WD_OK", {watchdog + ".1", "U11.3"})
     exact("/WATCHDOG", {"R1.1", "U1.J2_12", watchdog + ".4", "U12.3"})
-    exact("/HEALTH", {"U11.1", "R33.1", "U12.1", "U14.6"})
-    exact("/HEARTBEAT", {"U12.5", "U12.13"})
-    exact("/IDLE", {"U13.1", "J8.1"})
-    exact("/IDLE_CONTACT", {"J8.2", "R40.1"})
+    exact("/HEALTH", {"U11.1", "R33.1", "U12.1", "U14.6", "U15.13"})
+    exact("/HEARTBEAT", {"U12.5", "R43.1"})
+    exact("/IDLE", {"U13.1", "R40.1"})
     exact("/ARM_IDLE", {"R40.2", "R41.1", "U12.12"})
     exact("/BUTTON", {"SW1.2", "R34.1"})
     exact("/ARM", {"R34.2", "R35.1", "C12.1", "U12.11"})
-    sense_enables = {"U15.1", "U15.8", "U15.9"}
-    if version == 3:
-        sense_enables.add("U15.16")
-    elif new.get("U15.16") != "GND":
-        raise ValueError("Unused v2.1 sense channel must stay off")
     exact("/MCU_RUN", {watchdog + ".3", "U1.J2_7", "R42.1"})
-    exact("/PERMIT", {"U12.9", "R36.1", "Q13.1", common + ".5"})
-    exact("/TRANSFER_OK", {common + ".6", "U1.J2_4", "R43.1"} | sense_enables)
+    exact("/PERMIT", {"U12.9", "R36.1", "Q13.1", "U1.J2_4"})
+    exact("/PWR_BAD", {"U15.12", "U1.J3_10"})
+    exact("/ALL_CLEAR", {"U13.13", "U15.11"})
+    exact("/ANY_DOWN", {"U15.10", "Q14.1"})
+    exact("/CLEAR_N", {"U12.13", "R43.2", "Q14.3"})
+    for j, dom in enumerate(domains):
+        isolator, comparator = 16 + j, 20 + j
+        if (parts[f"U{isolator}"]["MPN"] != "ADUM5242ARZ-RL7"
+                or parts[f"U{comparator}"]["MPN"] != "MCP6562-E/SN"):
+            raise ValueError(f"Unexpected monitor for {dom}")
+        caps = [f"C{21 + 4*j + k}" for k in range(3)]
+        high = {f"U{isolator}.8", f"U{comparator}.8", f"R{66 + 2*j}.1"}
+        low = {f"U{isolator}.5", f"U{comparator}.4", f"R{67 + 2*j}.2"}
+        high.update(cap + ".1" for cap in caps)
+        low.update(cap + ".2" for cap in caps)
+        for i in ((0, 1) if j == 0 else (j + 1,)):
+            high.add(f"R{54 + i}.1")
+            low.add(f"U{i + 2}.3")
+        for jack in ((1, 3), (2, 4), (6, 7))[j]:
+            low.update({f"J{jack}.1", f"J{jack}.{3 if j else 4}"})
+        if j:
+            low.add(f"U{comparator}.5")
+            exact(f"/{dom}_SPARE", {f"U{isolator}.6", f"U{comparator}.7"})
+        exact(f"/{dom}_BIAS", high)
+        exact(f"/{dom}_GEN_COM", low)
+        exact(f"/{dom}_REF", {f"R{66 + 2*j}.2", f"R{67 + 2*j}.1",
+                              f"U{comparator}.2", f"U{comparator}.6"})
+        if new[f"U{isolator}.4"] != "GND" or new[f"C{20 + 4*j}.2"] != "GND":
+            raise ValueError(f"Monitor supply return error for {dom}")
+
     for i, channel in enumerate(channels):
-        ext = f"/{channel}_EXT"
-        exact(ext, {pin for pin, name in old.items()
-                    if name == ext and pin not in (sense_resistors[channel], protections[i])})
-        exact(f"/{channel}_PICK", {f"U15.{(3, 6, 11, 14)[i]}", transfers[i], protections[i]})
-        exact(f"/{channel}_ISO", {f"U15.{(2, 7, 10, 15)[i]}", sense_resistors[channel]})
+        j = max(0, i - 1)
+        term = ("J1.2 J3.2", "J1.3 J3.3", "J2.2 J4.2", "J6.2 J7.2")[i]
+        exact(f"/GEN_{channel}", set(term.split()) | {f"R{n + i}.1" for n in (50, 58)}
+              | {f"R{54 + i}.2"})
+        exact(f"/{channel}_CMD", {f"U{i + 2}.4", f"R{50 + i}.2"})
+        exact(f"/{channel}_IN", {f"U{20 + j}.{5 if i == 1 else 3}", f"R{58 + i}.2"})
+        exact(f"/{channel}_HI", {f"U{20 + j}.{7 if i == 1 else 1}", f"U{16 + j}.{6 if i == 1 else 7}"})
+        exact(f"/{channel}_OPEN", {f"U{16 + j}.{3 if i == 1 else 2}", f"R{62 + i}.1",
+                                   f"U15.{(1, 3, 5, 9)[i]}"})
+        sense_pin = ("J2_6", "J2_5", "J3_11", "J2_9")[i]
+        exact(f"/{channel}_SENSE", {f"U1.{sense_pin}", f"U15.{(2, 4, 6, 8)[i]}", f"U13.{9 + i}"})
         exact(f"/{channel}_FB", {f"U{i + 2}.5", "U1." + feedback[i], f"R{44 + i}.1"})
-        if new[f"U{i + 2}.6"] != "GND" or new[f"R{44 + i}.2"] != "+3V3":
-            raise ValueError(f"Invalid feedback contact or pull-up on {channel}")
+        if new[f"U{i + 2}.6"] != "GND" or new[f"R{44 + i}.2"] != "+3V3" or new[f"R{62 + i}.2"] != "GND":
+            raise ValueError(f"Invalid feedback or default inhibit on {channel}")
+    if version == 2 and (new["U13.12"] != "GND" or new["U15.9"] != "GND"):
+        raise ValueError("Unused v2.1 inputs must be grounded")
     for pin, net in {
         "U13.2": "/COAG_CTRL", "U13.3": "/CUT_CTRL", "U13.4": "/BI_CTRL",
         "U13.5": "/LIGA_CTRL" if version == 3 else "GND",
-        **dict.fromkeys("SW1.1 U11.6 U12.2 U12.4 U12.10 U12.14 U13.14 U14.3 U14.5 U15.13 R33.2 C19.1".split(), "+3V3"),
-        **dict.fromkeys("U11.2 U12.7 U13.7 U13.9 U13.10 U13.11 U13.12 U14.2 U15.4 U15.5 R32.2 R35.2 R36.2 R39.2 R41.2 Q11.1 Q13.2 D21.2 R42.2 R43.2 C19.2".split(), "GND"),
+        **dict.fromkeys("SW1.1 U11.6 U12.2 U12.4 U12.10 U12.14 U13.14 U14.3 U14.5 U15.14 R33.2 C19.1 C18.1".split(), "+3V3"),
+        **dict.fromkeys("U11.2 U12.7 U13.7 U14.2 U15.7 Q14.2 R32.2 R35.2 R36.2 R39.2 R41.2 Q11.1 Q13.2 D21.2 R42.2 C18.2 C19.2".split(), "GND"),
     }.items():
         if new.get(pin) != net:
             raise ValueError(f"{pin} expected {net}, got {new.get(pin)}")
-    check_contacts(new, channels)
-    print(f"{design.name} checked {len(old)} original pins and {len(coils)} coil feeds")
+    check_contacts(parts, channels)
+    print(f"{design.name} checked {len(old)} parent pin assignments, {len(channels)} direct paths and {len(coils)} coil feeds")
 
 
 if __name__ == "__main__":
