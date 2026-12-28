@@ -1,16 +1,19 @@
-# ESU-TAP: Foot Pedal Interface (micro-ROS)
+# ESU-TAP · Electrosurgical pedal interface
 
-ESU-TAP is a research PCB interposer between an electrosurgical generator and its
-footswitch. It logs pedal presses and lets a computer close the same footswitch
-contacts over ROS 2, while the surgeon's pedal keeps working. It does not carry
-the RF/patient output.
+ESU-TAP connects a physical footswitch and a ROS 2 research system to the control inputs of an electrosurgical generator. An ESP32 handles the pedals locally and reports activation events so researchers can align commands with robot motion and video. The interposer carries control signals only.
 
 > **Research prototype. Not validated for clinical use.** Board-power loss is
 > intended to fall back to the manual pedal, but this is not a verified fail-safe
 > or emergency stop. Read [Safety and validation](docs/SAFETY.md)
 > before connecting a generator, and test on a generator-disconnected fixture first.
 
-## What you need
+[Setup](docs/SETUP.md) · [Board revisions](hardware/README.md) · [Firmware](firmware/README.md) · [ROS 2 package](software/ros2/src/pedal_controller/) · [Test procedures](docs/contributors/TESTING.md)
+
+<img src="docs/images/board-v3.webp" width="300" alt="Assembled ESU-TAP v3 with an ESP32 and eight relays">
+
+*Revision 3 adds a fourth channel for LigaSure. The [bench test record](docs/SAFETY.md) covers v2.*
+
+## Prerequisites
 
 - An assembled ESU-TAP board ([hardware](hardware/README.md): v1, v2 or v3) with an ESP32-DevKitC
 - Regulated 5 V DC, center-positive barrel supply for the relay rail; USB for the ESP32
@@ -18,8 +21,11 @@ the RF/patient output.
 
 ## Quick start
 
+To explore the ROS interface without a board, follow the [mock board instructions](docs/SETUP.md#6-mock-board-no-hardware). For hardware, keep the generator disconnected during setup and use the firmware revision matching the board.
+
 ```bash
-git clone <this repo> && cd ESU_TAP
+git clone https://github.com/justinnlliao/ESU_TAP.git
+cd ESU_TAP
 ./esu.sh setup              # once: PlatformIO + ROS package; asks whether to pull the Docker agent
 ./esu.sh flash v3 pedal     # ESP32 plugged in, generator DISCONNECTED (v1/v2/v3; pedal or nopedal)
 ./esu.sh run                # agent + logger + commander in one tmux window
@@ -45,7 +51,8 @@ from this repository is needed.
 | Interface | Type | Purpose |
 | --- | --- | --- |
 | `/esu/arm` | `std_srvs/srv/SetBool` | Enable/disable computer control (pedals always work) |
-| `/esu/cut`, `/esu/coag`, `/esu/bipolar` | `std_srvs/srv/SetBool` | Set/clear a channel |
+| `/esu/cut`, `/esu/coag` | `std_srvs/srv/SetBool` | Set or clear a monopolar channel |
+| `/esu/bipolar` | `std_srvs/srv/SetBool` | Set or clear bipolar mode (v2 and v3) |
 | `/esu/ligasure` | `std_srvs/srv/SetBool` | Set/clear LigaSure (v3 only) |
 | `/esu/capabilities` | `std_srvs/srv/Trigger` | JSON: board, channels, firmware, armed state |
 | `/esu/activation_state` | `std_msgs/msg/Int32` | Packed current state, published on change |
@@ -82,6 +89,16 @@ separate activation relays on the generator side when either a pedal is pressed
 or an armed computer command is active. With board power off, the relays fall
 back to connecting the pedal straight to the generator. Published state is
 inferred from inputs and commands, not measured contact closure or RF delivery.
+
+## Tests
+
+Run the host regression suite from the repository root without flashing a board.
+
+```sh
+python3 -B -m unittest discover -s software/ros2/src/pedal_controller/test -v
+```
+
+The [CI workflow](.github/workflows/firmware.yml) also checks the firmware across all three board revisions. See [testing](docs/contributors/TESTING.md) for the scope of the simulations and fixture tests.
 
 ## Documentation
 
