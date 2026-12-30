@@ -83,7 +83,15 @@ rcl_publisher_t rcl_get_zero_initialized_publisher() { return {}; }
 rcl_service_t rcl_get_zero_initialized_service() { return {}; }
 rclc_executor_t rclc_executor_get_zero_initialized_executor() { return {}; }
 rcl_allocator_t rcl_get_default_allocator() { return {}; }
-rcl_ret_t rclc_support_init(rclc_support_t*, int, const char* const*, rcl_allocator_t*) { ++creates; services.clear(); return 0; }
+static std::atomic<long> support_domain{-1};
+rcl_init_options_t rcl_get_zero_initialized_init_options() { return {}; }
+rcl_ret_t rcl_init_options_init(rcl_init_options_t* o, rcl_allocator_t) { o->init = 1; return 0; }
+rcl_ret_t rcl_init_options_set_domain_id(rcl_init_options_t* o, size_t d) { o->domain = d; return 0; }
+rcl_ret_t rcl_init_options_fini(rcl_init_options_t* o) { o->init = 0; return 0; }
+rcl_ret_t rclc_support_init_with_options(rclc_support_t*, int, const char* const*, rcl_init_options_t* o, rcl_allocator_t*) {
+    assert(o->init);
+    support_domain = long(o->domain); ++creates; services.clear(); return 0;
+}
 rcl_ret_t rclc_node_init_default(rcl_node_t*, const char*, const char*, rclc_support_t*) { return 0; }
 static std::string pub_type, pub_topic;
 rcl_ret_t rclc_publisher_init_default(rcl_publisher_t*, rcl_node_t*, const char* t, const char* n) { pub_type = t; pub_topic = n; return 0; }
@@ -174,6 +182,7 @@ int main() {
     }
     delay(800);
     assert(creates == 1 && pub_type == "std_msgs/msg/Int32" && pub_topic == "/esu/activation_state");
+    assert(support_domain == ESU_ROS_DOMAIN_ID);
     assert(int(services.size()) == n + 2);
     assert(take() == std::vector<int>{32});                         // baseline, all off
 

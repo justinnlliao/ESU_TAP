@@ -67,6 +67,8 @@ def main(argv=None):
             p.add_argument('--fixture-confirmed', action='store_true')
         p.add_argument('--no-pedal', action='store_true',
                        help='Standalone/autonomous image: ignore pedal sense inputs')
+        p.add_argument('--domain', type=int, default=0,
+                       help='ROS_DOMAIN_ID compiled into the image (default 0)')
     agent = sub.add_parser('agent')
     agent.add_argument('--port', required=True)
     agent.add_argument('--domain', type=int, default=0)
@@ -110,8 +112,10 @@ def main(argv=None):
             cmd += ['-t', 'upload', '--upload-port', args.port]
         env = dict(os.environ)
         env.pop('PLATFORMIO_BUILD_FLAGS', None)   # Only this helper's flags apply.
+        flags = [f'-DESU_ROS_DOMAIN_ID={args.domain}']
         if args.no_pedal:
-            env['PLATFORMIO_BUILD_FLAGS'] = '-DESU_PEDAL_CONNECTED=0'
+            flags.append('-DESU_PEDAL_CONNECTED=0')
+        env['PLATFORMIO_BUILD_FLAGS'] = ' '.join(flags)
         if args.action == 'flash':
             env.update(ESU_FLASH_BOARD=args.board, ESU_FIXTURE_CONFIRMED='1')
         run(cmd, env=env)
